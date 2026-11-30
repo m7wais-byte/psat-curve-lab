@@ -19,7 +19,7 @@ These checks establish implementation behavior on the tested inputs. They do not
 
 The UI smoke tests run in a fake DOM rather than a browser. They cannot verify pinned scrolling, responsive layout, pointer/keyboard focus behavior, print pagination, SVG appearance or real file-download behavior.
 
-The dew-point workflow was viewed in headless Chromium at 1440 × 900 and 390 × 844 during development (no horizontal scroll, readable chart text); this is not a formal visual sign-off. No published dew-point dataset with an independently reported visual dew point has been checked yet.
+The dew-point workflow was viewed in headless Chromium at 1440 × 900 and 390 × 844 during development (no horizontal scroll, readable chart text); this is not a formal visual sign-off. One published dew-point dataset with a visually observed dew point has been checked ([SLB/DBR gas-condensate PVT study for Encana (Duvernay), report 2012-10037190](<https://manual.pvt.whitson.com/files/Duvernay-PVT-Data/SLB-Gas-Condensate-SEP-REC-Sample%20(2.08-2.09).pdf>), Table 17): the default four-point Psat was 4,630.9 psia against a visual 4,661 psia (−0.65 %), and the app flagged the non-monotonic relative volume around the dew point. Details are in `DEW_POINT_RESEARCH.md`. One fluid is not a validation of general accuracy.
 
 No browser visual sign-off is recorded. No real laboratory reference dataset or independent phase-observation benchmark is included. Synthetic data should not be used as evidence of general fluid performance.
 

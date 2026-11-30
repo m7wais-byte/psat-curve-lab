@@ -80,7 +80,7 @@ function runDeepFit(saveUndo = false) {
   }
   if (typeof Worker !== 'undefined') {
     try {
-      fitWorker = new Worker('fit-worker.js?v=15');
+      fitWorker = new Worker('fit-worker.js?v=16');
       fitWorker.onmessage = (event) => finish(event.data);
       fitWorker.onerror = () =>
         finish({

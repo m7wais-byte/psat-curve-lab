@@ -67,7 +67,7 @@ For bubble-point cases, **Y-function check** under Adjust fit gives an independe
 Choose **Dew point** (upper / retrograde boundary). The dew-point section replaces the branch-fitting workspace.
 
 1. Paste or upload a table with a header row, for example `Run, Temperature (°F), Pressure (psi), Liquid corrected (µL), Total volume corrected (mL)`, and select **Read table**. Leave missing readings blank; type `0` only for an observed zero.
-2. Check **Columns, run and units**: each role can be remapped, one run is analysed at a time, and a `psi` column stays "basis not confirmed" until you choose absolute or gauge.
+2. Check **Columns, run and units**: each role can be remapped, one run is analysed at a time, and a `psi` column stays "basis not confirmed" until you choose absolute or gauge. Total volume given relative to the dew-point volume (`Relative Vol`, `Vtot/Vsat`) is recognised and labelled Vtot/Vsat.
 3. **Graph 1** fits a line through the first four positive liquid readings after onset (three if only three) and extrapolates it to zero liquid. Change the count, set an instrument detection limit, tick **Flag** to exclude a reading, or tick **Fit** / click points to choose them manually. Compare the 3/4/5-point **fit sensitivity** and an optional visual dew point.
 4. **Graph 2** shows up to five pressures each side of Pdew and reads the total cell volume on the straight segment between the two bracketing readings.
 5. Psat and the cell volume at Psat appear in the result strip, with any blocking warning directly underneath. Routine settings are in 3. Adjust fit; fit sensitivity, manual fit selection, reported values, diagnostics and the JSON download are in the collapsed **Analysis details**.

@@ -437,3 +437,31 @@ test('each analysis keeps its own case name; reports use it after switching mode
   assert.equal(h.run('dewReportModel()').caseName, 'Sample B');
   assert.match(h.get('caseNote').textContent, /Dew point case: “Sample B”/);
 });
+
+test('relative total volume (Vtot/Vsat) is detected, labelled and reported', () => {
+  const R = require('../public/report.js');
+  const { jsPDF } = require('jspdf');
+  assert.equal(
+    PV.detectColumns(['Pressure (psia)', 'Relative Vol (Vtot/Vsat)', '% Liq/Sat'])
+      .totalRaw,
+    1,
+  );
+  // Synthetic: liquid as % of the dew-point volume, total volume relative to it.
+  const h =
+    dewHarness(`Run,Pressure (psia),Liquid dropout (% Vliq/Vsat),Total relative volume (Vtot/Vsat)
+S,4210,,0.9805
+S,4100,0,0.9950
+S,4000,1.66,1.0203
+S,3900,3.23,1.0450
+S,3800,5.21,1.0710
+S,3700,7.29,1.0990`);
+  assert.equal(h.get('dewTotUnit').value, 'Vtot/Vsat');
+  assert.equal(h.get('dewLiqUnit').value, '%');
+  assert.match(h.get('dewV').innerHTML, /<small>Vtot\/Vsat<\/small>$/);
+  assert.match(h.get('dewChart2').innerHTML, /Relative total volume \(Vtot\/Vsat, raw\)/);
+  assert(!h.get('dewChart2').innerHTML.includes('(mL'));
+  const m = h.run('dewReportModel()');
+  assert.equal(m.volumeUnit, 'Vtot/Vsat');
+  assert.match(R.html(m), /Vtot\/Vsat/);
+  assert.equal(R.createPdf(m, jsPDF).getNumberOfPages(), 1);
+});
