@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Psat Curve Lab — Independent branch fitting</title>
-    <link rel="stylesheet" href="style.css?v=16" />
+    <link rel="stylesheet" href="style.css?v=18" />
   </head>
   <body>
     <header>
@@ -25,26 +25,31 @@
         </div>
       </div>
       <nav class="workflow" aria-label="Analysis steps">
-        <span><b>1</b> Test details</span><i>→</i><span><b>2</b> Measurements</span
-        ><i>→</i><span><b>3</b> Review fit</span>
+        <span><b>1</b> Analysis type</span><i>→</i><span><b>2</b> Data</span><i>→</i
+        ><span><b>3</b> Results &amp; graphs</span><i>→</i
+        ><span><b>4</b> Print report</span>
       </nav>
       <section class="test-setup" id="setup">
         <div class="sectionhead">
           <div>
-            <h2>1. Test details</h2>
+            <h2>1. Analysis type &amp; test details</h2>
           </div>
         </div>
         <div class="setup-grid">
           <label class="phase-select"
-            >Test type <span class="required">*</span
+            >Analysis type <span class="required">*</span
             ><select id="phase" required>
-              <option value="">Choose test type…</option>
+              <option value="">Choose analysis type…</option>
               <option value="bubble">Bubble point</option>
               <option value="dew">Dew point</option>
             </select></label
           ><label
-            >Case name<input id="case" placeholder="e.g. Sample A / Test 01" /></label
-          ><label
+            ><span id="caseLabel">Case name</span
+            ><input id="case" placeholder="e.g. Sample A / Test 01" /><span
+              id="caseNote"
+              class="field-note"
+            ></span></label
+          ><label id="punitField"
             >Pressure unit<select id="punit">
               <option value="psi:Gauge">psig</option>
               <option value="psi:Absolute">psia</option>
@@ -55,7 +60,7 @@
               <option value="kPa:Gauge">kPa (gauge)</option>
               <option value="kPa:Absolute">kPa (absolute)</option>
             </select></label
-          ><label
+          ><label id="vunitField"
             >Volume unit<select id="vunit">
               <option>cc</option>
               <option>mL</option>
@@ -103,11 +108,297 @@
           <div id="expectedRegions" class="expected-regions"></div>
         </details>
       </section>
-      <div class="workspace">
+
+      <div class="workspace dew-workflow" id="dewWorkflow" hidden>
         <aside>
           <section class="input-card">
             <div class="sectionhead">
-              <h2>2. Measurements</h2>
+              <h2>2. Data</h2>
+              <span id="dewDataState" class="mini-badge">No data</span>
+            </div>
+            <p class="small">
+              Paste a table with a header row from Excel or upload a file.
+            </p>
+            <div class="input-columns dew-input-columns">
+              <span><small>Needed</small><b>Pressure</b></span
+              ><span><small>Graph 1</small><b>Liquid volume</b></span
+              ><span><small>Graph 2</small><b>Total cell volume</b></span>
+            </div>
+            <textarea
+              id="dewData"
+              spellcheck="false"
+              aria-label="Dew-point table with a header row"
+              placeholder="Run, Pressure (psi), Liquid corrected (µL), Total corrected (mL)&#10;CCE-1, 4210, 0, 69.40&#10;CCE-1, 4100, 0, 71.24"
+            ></textarea>
+            <div class="examples">
+              <label class="upload"
+                >Upload file<input
+                  id="dewFile"
+                  type="file"
+                  accept=".csv,.txt,.tsv"
+                  hidden /></label
+              ><button id="dewDemo">Example</button>
+            </div>
+            <div id="dewErrors" role="alert"></div>
+            <button id="dewLoad" class="primary">Plot graphs</button>
+            <div id="dewInputStatus" class="small" role="status">
+              Paste a table or upload CSV / TXT.
+            </div>
+            <div id="dewDemoNote" class="small"></div>
+            <label id="dewRunField" class="dew-run-field" hidden
+              >Run analysed<select id="dewRun"></select
+            ></label>
+            <details id="dewMapping" class="dew-mapping">
+              <summary>
+                Columns &amp; units
+                <span id="dewMappingState" class="dew-map-state"></span>
+              </summary>
+              <div class="dew-map-grid">
+                <label>Pressure<select id="mapPressure"></select></label>
+                <label
+                  >Pressure basis<select id="dewPBasis">
+                    <option value="unconfirmed">Not confirmed</option>
+                    <option value="absolute">Absolute (confirmed)</option>
+                    <option value="gauge">Gauge (confirmed)</option>
+                  </select></label
+                >
+                <label
+                  >Pressure unit<select id="dewPUnit">
+                    <option>psi</option>
+                    <option>bar</option>
+                    <option>kPa</option>
+                    <option>MPa</option>
+                  </select></label
+                >
+                <label>Liquid volume · raw<select id="mapLiquidRaw"></select></label>
+                <label
+                  >Liquid volume · corrected<select id="mapLiquidCorrected"></select
+                ></label>
+                <label
+                  >Liquid unit<select id="dewLiqUnit">
+                    <option>µL</option>
+                    <option>mL</option>
+                    <option>cc</option>
+                    <option>%</option>
+                  </select></label
+                >
+                <label>Total volume · raw<select id="mapTotalRaw"></select></label>
+                <label
+                  >Total volume · corrected<select id="mapTotalCorrected"></select
+                ></label>
+                <label
+                  >Total volume unit<select id="dewTotUnit">
+                    <option>mL</option>
+                    <option>cc</option>
+                    <option>µL</option>
+                  </select></label
+                >
+                <label>Temperature<select id="mapTemperature"></select></label>
+                <label>Run / test ID<select id="mapRun"></select></label>
+                <label>Test type / stage<select id="mapType"></select></label>
+                <label>Source row ID<select id="mapRow"></select></label>
+              </div>
+            </details>
+          </section>
+        </aside>
+        <div class="results" id="dewAnalysis">
+          <section class="case-summary" aria-label="Dew-point analysis context">
+            <div>
+              <div class="eyebrow">3 · RESULTS &amp; GRAPHS · CASE</div>
+              <h2 id="dewSummaryCase">No case loaded</h2>
+              <p id="dewSummaryMeta"></p>
+            </div>
+            <div class="report-actions">
+              <span id="dewSampleBadge" class="sample-badge" hidden>Example data</span
+              ><label class="shade-control report-details-toggle"
+                ><input id="dewReportDetails" type="checkbox" /> Include analysis
+                details</label
+              ><button id="dewPrint" class="primary-action" disabled>Print report</button
+              ><button id="dewSavePdf" disabled>Save PDF</button>
+            </div>
+          </section>
+          <div class="metrics" aria-label="Pinned dew-point results">
+            <article>
+              <div class="eyebrow">Psat · DEW POINT</div>
+              <div id="dewP" class="metric" aria-live="polite" aria-atomic="true">—</div>
+              <div id="dewPSub" class="small">Graph 1 · zero-liquid intercept</div>
+            </article>
+            <article>
+              <div class="eyebrow">CELL VOLUME AT Psat</div>
+              <div id="dewV" class="metric">—</div>
+              <div id="dewVSub" class="small">Graph 2 · total cell volume at Psat</div>
+            </article>
+            <article>
+              <div class="eyebrow">STATUS</div>
+              <div id="dewStatus" class="metric status">Awaiting data</div>
+              <div id="dewStatusSub" class="small"></div>
+            </article>
+          </div>
+          <div id="dewNotice" class="result-notice" role="status" hidden></div>
+          <div id="dewReportedBox" class="dew-reported" hidden></div>
+          <section class="chartcard">
+            <div class="sectionhead">
+              <div>
+                <h2>Dew-point graphs</h2>
+              </div>
+              <div class="chartactions">
+                <button id="dewSaveG1">Save graph 1</button
+                ><button id="dewSaveG2">Save graph 2</button>
+              </div>
+            </div>
+            <div class="dew-graph">
+              <div class="dew-graph-head">
+                <h3>Graph 1 · Liquid volume vs pressure</h3>
+                <div class="segmented" role="group" aria-label="Graph 1 view">
+                  <button id="dewG1Zoom" aria-pressed="true" class="active">
+                    Psat view</button
+                  ><button id="dewG1Full" aria-pressed="false">Full range</button>
+                </div>
+              </div>
+              <p class="graph-explain">
+                A straight line through the first liquid readings is extended (dashed) to
+                zero liquid; that pressure is Psat.
+              </p>
+              <p id="dewG1Active" class="dew-active"></p>
+              <div id="dewChart1" class="dew-chart"></div>
+              <div id="dewLegend1" class="dew-legend"></div>
+              <p id="dewG1Caption" class="dew-caption" role="status"></p>
+            </div>
+            <div class="dew-graph">
+              <div class="dew-graph-head">
+                <h3>Graph 2 · Pressure vs total cell volume</h3>
+                <div class="segmented" role="group" aria-label="Graph 2 view">
+                  <button id="dewG2Zoom" aria-pressed="true" class="active">
+                    Psat window</button
+                  ><button id="dewG2Full" aria-pressed="false">Full scan</button>
+                </div>
+              </div>
+              <p class="graph-explain">
+                Psat from Graph 1 is carried across; the cell volume is read on the
+                straight segment between the two readings that bracket it.
+              </p>
+              <p id="dewG2Active" class="dew-active"></p>
+              <div id="dewChart2" class="dew-chart"></div>
+              <div id="dewLegend2" class="dew-legend"></div>
+              <p id="dewG2Caption" class="dew-caption" role="status"></p>
+            </div>
+            <div class="presentation-disclaimer">
+              Graphical saturation-pressure estimate · Laboratory validation pending
+            </div>
+          </section>
+          <section class="fit-section">
+            <div class="sectionhead">
+              <div>
+                <div class="eyebrow">3 · RESULTS &amp; GRAPHS</div>
+                <h2>Adjust fit</h2>
+              </div>
+              <div class="deep-fit-actions">
+                <button id="dewResetFit">Reset to automatic fit</button>
+              </div>
+            </div>
+            <div class="fitcontrols dew-fitcontrols">
+              <label
+                >Graph 1 · liquid column<select id="dewLiqBasis">
+                  <option value="corrected">Corrected</option>
+                  <option value="raw">Raw</option>
+                </select></label
+              ><label
+                >Graph 1 · fit points<select id="dewFitCount">
+                  <option value="4">First 4 (default)</option>
+                  <option value="3">First 3</option>
+                  <option value="5">First 5</option>
+                  <option value="manual">Manual selection</option>
+                </select></label
+              ><label
+                >Graph 1 · detection limit<input
+                  id="dewLimit"
+                  type="number"
+                  min="0"
+                  step="any"
+                  value="0" /></label
+              ><label
+                >Graph 2 · total volume column<select id="dewTotBasis">
+                  <option value="corrected">Corrected</option>
+                  <option value="raw">Raw</option>
+                </select></label
+              ><label
+                >Graph 2 · duplicate pressures<select id="dewDup">
+                  <option value="require">Ask when volumes conflict</option>
+                  <option value="first">Use first reading</option>
+                  <option value="last">Use last reading</option>
+                  <option value="mean">Use mean of readings</option>
+                </select></label
+              >
+            </div>
+            <details id="dewDetails" class="technical-details">
+              <summary>Analysis details</summary>
+              <div id="dewG1Result" class="dew-result" role="status"></div>
+              <ul id="dewG1Flags" class="dew-flags"></ul>
+              <label class="shade-control dew-inline-check"
+                ><input id="dewShowSens" type="checkbox" checked /> Draw fit-sensitivity
+                lines on Graph 1</label
+              >
+              <div id="dewSens" class="dew-sens"></div>
+              <div id="dewG2Result" class="dew-result"></div>
+              <ul id="dewG2Flags" class="dew-flags"></ul>
+              <div class="dew-controls">
+                <label
+                  >Visual dew point · optional<input
+                    id="dewVisual"
+                    type="number"
+                    step="any"
+                    placeholder="Not recorded" /></label
+                ><label
+                  >Reported Psat · optional<input
+                    id="dewReportedP"
+                    type="number"
+                    step="any"
+                    placeholder="Not entered" /></label
+                ><label
+                  >Reported cell volume · optional<input
+                    id="dewReportedV"
+                    type="number"
+                    step="any"
+                    placeholder="Not entered"
+                /></label>
+              </div>
+              <p class="small">
+                Tick <b>Fit</b> to choose Graph 1 points manually (or click them on the
+                graph). Tick <b>Flag</b> to exclude an operator-flagged reading from Graph
+                1. Reported values are shown separately and never used in the calculation.
+              </p>
+              <div class="tablewrap">
+                <table class="dew-table">
+                  <thead>
+                    <tr>
+                      <th>Row</th>
+                      <th id="dewThP">Pressure</th>
+                      <th id="dewThL">Liquid</th>
+                      <th id="dewThT">Total volume</th>
+                      <th>Status</th>
+                      <th>Fit</th>
+                      <th>Flag</th>
+                    </tr>
+                  </thead>
+                  <tbody id="dewRows">
+                    <tr>
+                      <td colspan="7">No readings yet.</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <button id="dewExport" class="secondary-download">
+                Download analysis (JSON)
+              </button>
+            </details>
+          </section>
+        </div>
+      </div>
+      <div class="workspace" id="bubbleWorkspace">
+        <aside>
+          <section class="input-card">
+            <div class="sectionhead">
+              <h2>2. Data</h2>
               <span id="dataState" class="mini-badge">No data</span>
             </div>
             <p class="small">Paste two columns from Excel or upload a file.</p>
@@ -147,22 +438,29 @@
         <div class="results" id="analysis">
           <section class="case-summary" aria-label="Analysis context">
             <div>
-              <div class="eyebrow">CASE</div>
+              <div class="eyebrow">3 · RESULTS &amp; GRAPHS · CASE</div>
               <h2 id="summaryCase">No case loaded</h2>
               <p id="summaryMeta"></p>
             </div>
-            <span id="sampleBadge" class="sample-badge" hidden>Example data</span>
+            <div class="report-actions">
+              <span id="sampleBadge" class="sample-badge" hidden>Example data</span
+              ><label class="shade-control report-details-toggle"
+                ><input id="reportDetails" type="checkbox" /> Include analysis
+                details</label
+              ><button id="print" class="primary-action" disabled>Print report</button
+              ><button id="savePdf" disabled>Save PDF</button>
+            </div>
           </section>
           <div class="metrics" aria-label="Pinned analysis results">
             <article>
-              <div id="psatTitle" class="eyebrow">ESTIMATED Psat</div>
+              <div id="psatTitle" class="eyebrow">Psat</div>
               <div id="psat" class="metric" aria-live="polite" aria-atomic="true">—</div>
               <div id="psatSub" class="small">Graphical estimate</div>
             </article>
             <article>
-              <div class="eyebrow">INTERSECTION VOLUME</div>
+              <div class="eyebrow">VOLUME AT Psat</div>
               <div id="vsat" class="metric">—</div>
-              <div class="small"></div>
+              <div class="small">Intersection of the fitted trends</div>
             </article>
             <article>
               <div class="eyebrow">STATUS</div>
@@ -170,15 +468,18 @@
               <div id="count" class="small">0 measurements</div>
             </article>
           </div>
+          <div id="resultNotice" class="result-notice" role="status" hidden></div>
           <section class="chartcard">
             <div class="sectionhead">
               <div>
                 <h2>P–V graph</h2>
+                <p class="graph-explain">
+                  Two independent trends are fitted on each side of the break; Psat is
+                  where they intersect.
+                </p>
               </div>
               <div class="chartactions">
-                <button id="saveSvg">Save graph</button
-                ><button id="print" disabled>Print</button
-                ><button id="savePdf" disabled>Save as PDF</button>
+                <button id="saveSvg">Save graph</button>
               </div>
             </div>
             <div class="plot-toolbar">
@@ -297,7 +598,10 @@
           </section>
           <section class="fit-section">
             <div class="sectionhead">
-              <h2>3. Adjust fit</h2>
+              <div>
+                <div class="eyebrow">3 · RESULTS &amp; GRAPHS</div>
+                <h2>Adjust fit</h2>
+              </div>
               <div class="deep-fit-actions">
                 <button id="suggest">Deep fit</button
                 ><button id="cancelFit" hidden>Stop search</button>
@@ -551,9 +855,10 @@
         <span>Graphical estimate · Review before use</span>
       </footer>
     </main>
-    <script src="engine.js?v=14"></script>
+    <script src="engine.js?v=15"></script>
     <script src="vendor/jspdf.umd.min.js?v=4.2.1"></script>
-    <script src="report.js?v=10"></script>
-    <script src="app.js?v=18"></script>
+    <script src="report.js?v=11"></script>
+    <script src="app.js?v=20"></script>
+    <script src="dew.js?v=2"></script>
   </body>
 </html>

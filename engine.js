@@ -506,9 +506,492 @@
       atmosphere,
     };
   }
+  // ---------------------------------------------------------------------------
+  // Gas-condensate dew point: two-graph workflow (Graph 1 liquid onset, Graph 2
+  // total cell volume). Independent of the branch-intersection functions above.
+  // ---------------------------------------------------------------------------
+
+  // Reads a delimited table with an optional header row. Blank cells stay blank
+  // (null) so they are never confused with an explicit zero reading.
+  function parseTable(text) {
+    const errors = [],
+      lines = String(text || '').split(/\r?\n/),
+      filled = [];
+    lines.forEach((line, i) => {
+      if (line.trim()) filled.push({ line: i + 1, text: line });
+    });
+    if (!filled.length)
+      return { headers: [], rows: [], errors: ['Paste or upload a table first.'] };
+    const first = filled[0].text;
+    const delimiter = first.includes('\t')
+      ? '\t'
+      : first.includes(',')
+        ? ','
+        : first.includes(';')
+          ? ';'
+          : 'space';
+    const split = (s) =>
+      (delimiter === 'space' ? s.trim().split(/\s+/) : s.split(delimiter)).map((c) =>
+        c.trim(),
+      );
+    const firstCells = split(first);
+    const hasHeader = firstCells.some(
+      (c) => c && !DECIMAL.test(c) && /[a-zµμ%#]/i.test(c),
+    );
+    const body = hasHeader ? filled.slice(1) : filled;
+    const width = Math.max(firstCells.length, ...body.map((r) => split(r.text).length));
+    const headers = Array.from(
+      { length: width },
+      (_, i) => (hasHeader ? firstCells[i] : '') || `Column ${i + 1}`,
+    );
+    const rows = body.map((r) => {
+      const cells = split(r.text);
+      while (cells.length < width) cells.push('');
+      return { line: r.line, cells };
+    });
+    if (!rows.length) errors.push('The table has a header but no data rows.');
+    if (rows.length > 2000) errors.push('Use at most 2,000 rows per table.');
+    return { headers, rows, errors, delimiter, hasHeader };
+  }
+  // A cell is blank (null), a plain decimal number, or invalid text (NaN).
+  function cellNumber(cell) {
+    const s = String(cell ?? '').trim();
+    if (!s) return null;
+    return DECIMAL.test(s) ? Number(s) : NaN;
+  }
+  function headerUnit(header) {
+    const h = String(header || '');
+    const pressure = h.match(/\b(psia|psig|psi|bara|barg|bar|kpa|mpa)\b/i);
+    const volume = h.match(/(µl|μl|\bul\b|\bml\b|\bcc\b|cm3|cm³|%)/i);
+    return {
+      pressure: pressure ? pressure[1] : null,
+      volume: volume ? volume[1].replace(/μ|u/i, 'µ').replace(/^µl$/i, 'µL') : null,
+    };
+  }
+  // Pressure basis from the column label: "psi" alone stays unconfirmed.
+  function pressureBasisFromUnit(unit) {
+    const u = String(unit || '').toLowerCase();
+    if (u === 'psia' || u === 'bara') return 'absolute';
+    if (u === 'psig' || u === 'barg') return 'gauge';
+    return 'unconfirmed';
+  }
+  // Best-effort column roles from header words. The user can change every role.
+  function detectColumns(headers) {
+    const roles = {
+      row: null,
+      run: null,
+      type: null,
+      temperature: null,
+      pressure: null,
+      liquidRaw: null,
+      liquidCorrected: null,
+      totalRaw: null,
+      totalCorrected: null,
+    };
+    const corrected = /corr(ected)?\b|adj(usted)?|\bcorr\./i,
+      raw = /\braw\b|uncorr|measured|observed|\bobs\b/i;
+    headers.forEach((h, i) => {
+      const s = String(h);
+      const set = (key) => roles[key] === null && (roles[key] = i);
+      if (/liq|condensate|dropout/i.test(s)) {
+        if (corrected.test(s) && !/uncorr/i.test(s)) set('liquidCorrected');
+        else set('liquidRaw');
+      } else if (/total|cell\s*vol|\bvt\b|\bv_?t\b/i.test(s)) {
+        if (corrected.test(s) && !/uncorr/i.test(s)) set('totalCorrected');
+        else set('totalRaw');
+      } else if (/temp|°c|°f|\bdeg/i.test(s)) set('temperature');
+      else if (/press|^\s*p\s*(\(|$)|\bpsi|\bbar\b|\bkpa\b|\bmpa\b/i.test(s))
+        set('pressure');
+      else if (
+        /\b(test|scan|experiment)\s*type\b|\bstage\b|procedure|^\s*type\b/i.test(s)
+      )
+        set('type');
+      else if (/\brun\b|test\s*(id|no|#|name)|sample|series|^\s*test\s*$/i.test(s))
+        set('run');
+      else if (/^\s*(row|id|point|step|reading|no\.?|#)\b/i.test(s)) set('row');
+    });
+    return roles;
+  }
+  // Classifies a run or test-type label for this workflow.
+  function scanType(label) {
+    const s = String(label || '');
+    if (
+      /pre[- ]?depletion|original\s*(scan|cce)?|saturation\s*scan|\bcce\b|\bcme\b|constant\s*(composition|mass)/i.test(
+        s,
+      )
+    )
+      return 'cce';
+    if (/\bcvd\b|depletion|constant\s*volume/i.test(s)) return 'depletion';
+    return 'unknown';
+  }
+  function lineFit(rows) {
+    const n = rows.length,
+      mp = rows.reduce((s, r) => s + r.p, 0) / n,
+      mv = rows.reduce((s, r) => s + r.liquid, 0) / n;
+    let sxy = 0,
+      sxx = 0;
+    for (const r of rows) {
+      sxy += (r.p - mp) * (r.liquid - mv);
+      sxx += (r.p - mp) ** 2;
+    }
+    if (!(sxx > 0)) return null;
+    const slope = sxy / sxx,
+      intercept = mv - slope * mp,
+      rss = rows.reduce((s, r) => s + (r.liquid - (slope * r.p + intercept)) ** 2, 0);
+    return { slope, intercept, pdew: -intercept / slope, rmse: Math.sqrt(rss / n) };
+  }
+  // Graph 1: local least-squares line Vliq = m·P + b through the first reliable
+  // positive readings after onset; Pdew = −b/m.
+  // readings: [{row, p, liquid}] in source order; liquid null = blank cell.
+  // options: {count (3–5, default 4), detectionLimit (default 0), excluded (row ids),
+  //           fitRows (row ids chosen manually, overrides count)}
+  function dewPointFit(readings, options = {}) {
+    const limit = Math.max(0, Number(options.detectionLimit) || 0),
+      excluded = new Set(options.excluded || []),
+      requested = [3, 4, 5].includes(options.count) ? options.count : 4,
+      reasons = [],
+      flags = [];
+    const usable = readings
+      .map((r, order) => ({ ...r, order }))
+      .filter((r) => Number.isFinite(r.p));
+    // Depressurization order: highest pressure first; ties keep source order.
+    usable.sort((a, b) => b.p - a.p || a.order - b.order);
+    const state = (r) =>
+      excluded.has(r.row)
+        ? 'excluded'
+        : r.liquid === null || r.liquid === undefined
+          ? 'blank'
+          : !Number.isFinite(r.liquid) || r.liquid < 0
+            ? 'invalid'
+            : r.liquid === 0
+              ? 'zero'
+              : r.liquid <= limit
+                ? 'belowLimit'
+                : 'positive';
+    const classified = usable.map((r) => ({ ...r, state: state(r) }));
+    const numeric = classified.filter((r) =>
+      ['zero', 'belowLimit', 'positive'].includes(r.state),
+    );
+    // Onset: first positive reading followed by two more positive readings, so a
+    // single noisy early reading does not start the liquid region.
+    let onset = -1;
+    for (let i = 0; i + 2 < numeric.length; i++)
+      if (numeric.slice(i, i + 3).every((r) => r.state === 'positive')) {
+        onset = i;
+        break;
+      }
+    const result = {
+      valid: false,
+      pdew: null,
+      slope: null,
+      intercept: null,
+      rmse: null,
+      detectionLimit: limit,
+      readings: classified,
+      fitRows: [],
+      eligible: [],
+      interval: { lastZero: null, firstPositive: null, missing: [] },
+      sensitivity: [],
+      sensitivityRange: null,
+      manual: false,
+      requestedCount: requested,
+      reasons,
+      flags,
+    };
+    if (onset < 0) {
+      reasons.push(
+        'No sustained liquid onset found: at least three consecutive positive liquid readings above the detection limit are needed.',
+      );
+      const lastZero = numeric.filter((r) => r.state !== 'positive').at(-1);
+      result.interval.lastZero = lastZero || null;
+      result.interval.missing.push('first positive reading');
+      if (!lastZero) result.interval.missing.push('last zero reading');
+      return result;
+    }
+    const firstPositive = numeric[onset],
+      lastZero = numeric
+        .slice(0, onset)
+        .filter((r) => r.state !== 'positive')
+        .at(-1);
+    result.interval = {
+      lastZero: lastZero || null,
+      firstPositive,
+      missing: lastZero ? [] : ['last zero reading'],
+    };
+    numeric
+      .slice(0, onset)
+      .filter((r) => r.state === 'positive')
+      .forEach((r) =>
+        flags.push(
+          `Isolated positive reading at ${r.p} (row ${r.row}) before the sustained onset was not used. Review it or flag it.`,
+        ),
+      );
+    // Eligible fit readings: positive readings from onset down; stop at the first
+    // later zero / below-limit reading so the fit stays in the onset region.
+    const eligible = [];
+    for (const r of numeric.slice(onset)) {
+      if (r.state !== 'positive') {
+        flags.push(
+          `Reading at ${r.p} (row ${r.row}) is at or below the detection limit after onset; later readings were not considered for the default fit.`,
+        );
+        break;
+      }
+      eligible.push(r);
+    }
+    result.eligible = eligible;
+    let chosen;
+    if (Array.isArray(options.fitRows) && options.fitRows.length) {
+      result.manual = true;
+      const wanted = new Set(options.fitRows);
+      chosen = classified.filter((r) => wanted.has(r.row));
+      const bad = chosen.filter((r) => r.state !== 'positive');
+      if (bad.length) {
+        reasons.push(
+          `Manual fit rows must be positive readings above the detection limit and not flagged (rows ${bad.map((r) => r.row).join(', ')}).`,
+        );
+        chosen = chosen.filter((r) => r.state === 'positive');
+      }
+    } else {
+      chosen = eligible.slice(0, requested);
+      if (eligible.length < requested && eligible.length >= 3)
+        flags.push(
+          `Only ${eligible.length} eligible positive readings after onset; the fit uses ${eligible.length}.`,
+        );
+    }
+    result.fitRows = chosen;
+    // Fit sensitivity: first 3, 4 and 5 eligible readings, where available.
+    for (const k of [3, 4, 5]) {
+      if (eligible.length < k) continue;
+      const rows = eligible.slice(0, k),
+        f = lineFit(rows);
+      const ok = !!f && f.slope < 0 && f.pdew > Math.max(...rows.map((r) => r.p));
+      result.sensitivity.push({
+        count: k,
+        rows: rows.map((r) => r.row),
+        pressures: rows.map((r) => r.p),
+        pdew: ok ? f.pdew : null,
+        slope: f?.slope ?? null,
+        intercept: f?.intercept ?? null,
+        valid: ok,
+      });
+    }
+    const sens = result.sensitivity.filter((s) => s.valid).map((s) => s.pdew);
+    if (sens.length > 1)
+      result.sensitivityRange = { min: Math.min(...sens), max: Math.max(...sens) };
+    const distinct = new Set(chosen.map((r) => r.p)).size;
+    if (chosen.length < 3 || distinct < 3) {
+      reasons.push(
+        `The fit needs at least three distinct pressure levels; ${distinct} selected.`,
+      );
+      return result;
+    }
+    const f = lineFit(chosen);
+    if (!f) {
+      reasons.push('The selected readings do not span a pressure range.');
+      return result;
+    }
+    Object.assign(result, { slope: f.slope, intercept: f.intercept, rmse: f.rmse });
+    const top = Math.max(...chosen.map((r) => r.p));
+    if (!(f.slope < 0))
+      reasons.push(
+        'Liquid volume must increase as pressure decreases (negative slope). The selected readings do not show that.',
+      );
+    else if (!(f.pdew > top))
+      reasons.push(
+        `The zero-liquid intercept (${f.pdew.toFixed(1)}) is not above every fitted positive reading (highest ${top}).`,
+      );
+    if (reasons.length) return result;
+    result.valid = true;
+    result.pdew = f.pdew;
+    const tol = 1e-9 * Math.max(1, Math.abs(f.pdew));
+    if (lastZero && f.pdew > lastZero.p + tol)
+      flags.push(
+        `Estimated Pdew is above the last zero-liquid reading (${lastZero.p}). Review the fit window, detection limit and early readings.`,
+      );
+    if (f.pdew < firstPositive.p - tol)
+      flags.push(
+        `Estimated Pdew is below the first positive reading (${firstPositive.p}). Review the selection.`,
+      );
+    return result;
+  }
+  // Fritsch–Carlson / PCHIP: shape-preserving piecewise cubic through (x, y), x ascending.
+  function pchip(xs, ys) {
+    const n = xs.length,
+      h = [],
+      delta = [],
+      d = Array(n).fill(0);
+    for (let i = 0; i < n - 1; i++) {
+      h.push(xs[i + 1] - xs[i]);
+      delta.push((ys[i + 1] - ys[i]) / h[i]);
+    }
+    if (n === 2) d[0] = d[1] = delta[0];
+    else {
+      for (let k = 1; k < n - 1; k++) {
+        if (delta[k - 1] * delta[k] <= 0) d[k] = 0;
+        else {
+          const w1 = 2 * h[k] + h[k - 1],
+            w2 = h[k] + 2 * h[k - 1];
+          d[k] = (w1 + w2) / (w1 / delta[k - 1] + w2 / delta[k]);
+        }
+      }
+      const edge = (h0, h1, m0, m1) => {
+        let e = ((2 * h0 + h1) * m0 - h0 * m1) / (h0 + h1);
+        if (Math.sign(e) !== Math.sign(m0)) e = 0;
+        else if (Math.sign(m0) !== Math.sign(m1) && Math.abs(e) > Math.abs(3 * m0))
+          e = 3 * m0;
+        return e;
+      };
+      d[0] = edge(h[0], h[1], delta[0], delta[1]);
+      d[n - 1] = edge(h[n - 2], h[n - 3], delta[n - 2], delta[n - 3]);
+    }
+    return (x) => {
+      let i = 0;
+      while (i < n - 2 && x > xs[i + 1]) i++;
+      const t = (x - xs[i]) / h[i],
+        t2 = t * t,
+        t3 = t2 * t;
+      return (
+        (2 * t3 - 3 * t2 + 1) * ys[i] +
+        (t3 - 2 * t2 + t) * h[i] * d[i] +
+        (-2 * t3 + 3 * t2) * ys[i + 1] +
+        (t3 - t2) * h[i] * d[i + 1]
+      );
+    };
+  }
+  // Graph 2: total cell volume at Pdew by linear interpolation between the two
+  // nearest valid bracketing pressure levels (or the measured volume at an exact match).
+  // readings: [{row, p, volume}]; options: {duplicates: 'require'|'first'|'last'|'mean', window}
+  function dewVolume(readings, pdew, options = {}) {
+    const mode = options.duplicates || 'require',
+      span = options.window || 5,
+      reasons = [],
+      flags = [];
+    const result = {
+      valid: false,
+      vdew: null,
+      method: null,
+      exact: null,
+      hi: null,
+      lo: null,
+      above: [],
+      below: [],
+      levels: [],
+      missing: [],
+      duplicates: [],
+      conflicts: [],
+      smooth: null,
+      reasons,
+      flags,
+    };
+    if (!Number.isFinite(pdew)) {
+      reasons.push('Cell volume needs a valid dew-point pressure from Graph 1.');
+      return result;
+    }
+    const valid = [];
+    readings.forEach((r, order) => {
+      if (!Number.isFinite(r.p)) return;
+      if (r.volume === null || r.volume === undefined) result.missing.push(r);
+      else if (!Number.isFinite(r.volume) || r.volume <= 0) result.missing.push(r);
+      else valid.push({ ...r, order });
+    });
+    const groups = new Map();
+    valid.forEach((r) => groups.set(r.p, [...(groups.get(r.p) || []), r]));
+    for (const [p, list] of groups) {
+      if (list.length < 2) {
+        result.levels.push({ p, volume: list[0].volume, rows: [list[0].row] });
+        continue;
+      }
+      const vols = list.map((r) => r.volume),
+        same = vols.every((v) => Math.abs(v - vols[0]) <= 1e-12 * Math.abs(vols[0]));
+      const entry = { p, rows: list.map((r) => r.row), volumes: vols, conflict: !same };
+      result.duplicates.push(entry);
+      let volume = vols[0];
+      if (!same) {
+        if (mode === 'last') volume = vols.at(-1);
+        else if (mode === 'mean') volume = vols.reduce((s, v) => s + v, 0) / vols.length;
+        else if (mode !== 'first') volume = null;
+        result.conflicts.push(entry);
+      }
+      result.levels.push({
+        p,
+        volume,
+        rows: entry.rows,
+        duplicate: true,
+        rule: same ? 'identical' : mode,
+      });
+    }
+    result.levels.sort((a, b) => b.p - a.p);
+    const tol = 1e-9 * Math.max(1, Math.abs(pdew));
+    const above = result.levels.filter((l) => l.p > pdew + tol).sort((a, b) => a.p - b.p),
+      below = result.levels.filter((l) => l.p < pdew - tol).sort((a, b) => b.p - a.p),
+      exact = result.levels.find((l) => Math.abs(l.p - pdew) <= tol) || null;
+    result.above = above.slice(0, span);
+    result.below = below.slice(0, span);
+    result.exact = exact;
+    const shown = [...result.above, ...result.below, ...(exact ? [exact] : [])];
+    const unresolved = shown.filter((l) => l.volume === null);
+    if (unresolved.length) {
+      reasons.push(
+        `Duplicate pressure levels have conflicting volumes (${unresolved.map((l) => l.p).join(', ')}). Choose how to treat duplicates.`,
+      );
+      return result;
+    }
+    if (exact) {
+      Object.assign(result, { valid: true, vdew: exact.volume, method: 'exact' });
+    } else if (result.above.length && result.below.length) {
+      const hi = result.above[0],
+        lo = result.below[0];
+      result.hi = hi;
+      result.lo = lo;
+      result.vdew = hi.volume + ((lo.volume - hi.volume) * (hi.p - pdew)) / (hi.p - lo.p);
+      result.method = 'linear';
+      result.valid = true;
+      if (!(lo.volume > hi.volume))
+        flags.push(
+          `Unexpected volume trend: cell volume at ${lo.p} is not larger than at ${hi.p} during expansion. Review the bracketing readings.`,
+        );
+    } else {
+      reasons.push(
+        `Cell volume at dew point is unavailable: no valid reading ${result.above.length ? 'below' : 'above'} Pdew${!result.above.length && !result.below.length ? ' or below it' : ''} and no exact pressure match.`,
+      );
+      return result;
+    }
+    // Shape-preserving comparison through the displayed window (comparison only).
+    const win = shown.slice().sort((a, b) => a.p - b.p);
+    if (result.method === 'linear' && win.length >= 3) {
+      const v = pchip(
+        win.map((l) => l.p),
+        win.map((l) => l.volume),
+      )(pdew);
+      result.smooth = { vdew: v, difference: v - result.vdew, points: win.length };
+    }
+    // Non-monotone neighbours in the window are worth a review.
+    for (let i = 1; i < win.length; i++)
+      if (win[i].volume >= win[i - 1].volume && win[i].p > win[i - 1].p)
+        flags.push(
+          `Cell volume does not decrease from ${win[i - 1].p} to ${win[i].p}; review these readings.`,
+        );
+    return result;
+  }
   function autoAssign(points, degree = 2) {
     return deepFit(points, degree).points;
   }
-  root.PV = { parse, fit, analyze, autoAssign, deepFit, yFunction };
+  root.PV = {
+    parse,
+    fit,
+    analyze,
+    autoAssign,
+    deepFit,
+    yFunction,
+    parseTable,
+    cellNumber,
+    headerUnit,
+    pressureBasisFromUnit,
+    detectColumns,
+    scanType,
+    dewPointFit,
+    dewVolume,
+    pchip,
+  };
   if (typeof module !== 'undefined') module.exports = root.PV;
 })(typeof window !== 'undefined' ? window : globalThis);

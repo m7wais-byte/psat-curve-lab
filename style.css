@@ -1602,12 +1602,14 @@ footer {
   flex-wrap: wrap;
   justify-content: flex-end;
 }
-#savePdf {
+#savePdf,
+#dewSavePdf {
   color: #0f766e;
   background: #eef8f2;
   border-color: #bcdcc9;
 }
-#savePdf:disabled {
+#savePdf:disabled,
+#dewSavePdf:disabled {
   color: #98a79f;
   background: #f4f6f3;
   border-color: #e1e7e1;
@@ -1688,5 +1690,315 @@ footer {
   .navigation-hint,
   .view-recovery {
     display: none !important;
+  }
+}
+
+/* Shared by both modes: report actions, result notices, graph explanations */
+.case-summary .report-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.report-details-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-weight: 400;
+  color: #5d7368;
+}
+.primary-action {
+  color: white;
+  background: var(--high);
+  border-color: var(--high);
+}
+.primary-action:hover {
+  color: white;
+  background: #0b625b;
+  border-color: #0b625b;
+}
+.primary-action:disabled {
+  color: #98a79f;
+  background: #f4f6f3;
+  border-color: #e1e7e1;
+}
+.result-notice {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 9px;
+}
+.result-notice:not(:has(.notice-row)) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: #fff7ec;
+  border: 1px solid #f0dcb9;
+  color: #8a5a1f;
+  border-radius: 8px;
+  padding: 9px 12px;
+  font-size: 12px;
+}
+.notice-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-radius: 8px;
+  padding: 9px 12px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.notice-block {
+  background: #fff3ed;
+  border: 1px solid #f2d2c2;
+  color: #93401f;
+}
+.notice-review {
+  background: #fff7ec;
+  border: 1px solid #f0dcb9;
+  color: #8a5a1f;
+}
+.result-notice button {
+  flex: none;
+  padding: 6px 10px;
+  font-size: 11px;
+}
+.graph-explain {
+  margin: 3px 0 0;
+  font-size: 11.5px;
+  color: var(--muted);
+  max-width: 760px;
+}
+.chartcard .sectionhead h2 + .graph-explain {
+  font-weight: 400;
+}
+
+/* Dew-point workflow (same workspace, cards and metrics as the bubble point) */
+.dew-input-columns {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.dew-run-field {
+  margin: 12px 0 0;
+}
+.dew-mapping {
+  margin-top: 12px;
+  border-top: 1px solid #ebf0e9;
+  padding-top: 10px;
+}
+.dew-mapping > summary {
+  cursor: pointer;
+  font-weight: 650;
+  font-size: 12px;
+}
+.dew-map-state {
+  font-weight: 400;
+  color: var(--muted);
+}
+.dew-map-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  margin-top: 8px;
+}
+.dew-map-grid label {
+  margin-bottom: 7px;
+}
+.dew-map-grid select {
+  padding: 7px 8px;
+  margin-top: 3px;
+}
+#dewErrors:not(:empty) {
+  color: #a34c31;
+  background: #fff3ed;
+  border-radius: 5px;
+  padding: 9px 11px;
+  font-size: 11px;
+  white-space: pre-line;
+}
+#dewInputStatus {
+  font-size: 10px;
+  margin-top: 11px;
+}
+#dewDemoNote:not(:empty) {
+  background: var(--low-soft);
+  color: #9a692d;
+  border-radius: 5px;
+  padding: 8px 10px;
+  margin-top: 10px;
+  font-size: 10px;
+}
+.dew-reported {
+  background: #f4f6fb;
+  border: 1px solid #d9dfee;
+  color: #34475c;
+  border-radius: 8px;
+  padding: 9px 12px;
+  font-size: 12px;
+  margin-bottom: 9px;
+}
+.dew-graph + .dew-graph {
+  border-top: 1px solid #ebf0e9;
+  margin-top: 18px;
+  padding-top: 16px;
+}
+.dew-graph-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.dew-graph-head h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+.segmented {
+  display: inline-flex;
+  border: 1px solid #d6e0d9;
+  border-radius: 7px;
+  overflow: hidden;
+}
+.segmented button {
+  border: 0;
+  border-radius: 0;
+  padding: 6px 11px;
+  font-size: 11px;
+}
+.segmented button + button {
+  border-left: 1px solid #d6e0d9;
+}
+.segmented button.active {
+  background: var(--high-soft);
+  color: var(--high);
+}
+.dew-active {
+  font-size: 10.5px;
+  color: #718477;
+  margin: 4px 0 6px;
+  overflow-wrap: anywhere;
+}
+.dew-active:empty {
+  display: none;
+}
+.dew-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.dew-chart .dew-point {
+  cursor: pointer;
+}
+.dew-chart .dew-point:focus-visible {
+  outline: 2px solid #8fbdad;
+}
+.dew-empty {
+  min-height: 240px;
+}
+.dew-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 16px;
+  font-size: 11px;
+  color: #5d7368;
+  margin: 8px 0 2px;
+}
+.dew-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.dew-legend svg {
+  flex: none;
+  width: 26px;
+  height: 14px;
+}
+.dew-caption {
+  margin: 6px 0 0;
+  padding: 8px 11px;
+  border-left: 3px solid #b9d5c6;
+  background: #f6f9f6;
+  border-radius: 0 6px 6px 0;
+  font-size: 12px;
+  color: #34475c;
+}
+.dew-caption:empty {
+  display: none;
+}
+.dew-fitcontrols {
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+}
+.dew-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 0 12px;
+  margin-top: 10px;
+}
+.dew-inline-check {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-weight: 400;
+  margin: 8px 0;
+}
+.dew-result {
+  font-size: 12px;
+  line-height: 1.6;
+}
+.dew-result p {
+  margin: 6px 0;
+}
+.dew-invalid {
+  color: #a34c31;
+}
+.dew-flags {
+  margin: 4px 0;
+  padding-left: 18px;
+  font-size: 11px;
+  color: #8a5a1f;
+}
+.dew-flags:empty {
+  display: none;
+}
+.dew-sens table {
+  font-size: 11px;
+}
+.dew-sens caption {
+  text-align: left;
+  font-weight: 650;
+  font-size: 11px;
+  padding: 4px 0;
+}
+.dew-sens .dew-sens-active td {
+  background: var(--low-soft);
+  font-weight: 650;
+}
+.dew-table td input[type='checkbox'] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+}
+.dew-row-fit td {
+  background: var(--high-soft);
+}
+.dew-row-flagged td {
+  color: #98a79f;
+  text-decoration: line-through;
+}
+@media (max-width: 760px) {
+  .case-summary {
+    flex-wrap: wrap;
+  }
+  .case-summary .report-actions {
+    justify-content: flex-start;
+  }
+  .notice-row,
+  .result-notice:not(:has(.notice-row)) {
+    flex-direction: column;
+    align-items: flex-start;
   }
 }
