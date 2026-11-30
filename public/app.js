@@ -80,7 +80,7 @@ function runDeepFit(saveUndo = false) {
   }
   if (typeof Worker !== 'undefined') {
     try {
-      fitWorker = new Worker('fit-worker.js?v=14');
+      fitWorker = new Worker('fit-worker.js?v=15');
       fitWorker.onmessage = (event) => finish(event.data);
       fitWorker.onerror = () =>
         finish({
@@ -251,9 +251,15 @@ function render() {
     $('evidence').style.color = r.intersection && !r.warning ? '#0f766e' : '#a16c34';
     if (r.intersection) {
       $('psat').innerHTML =
-        num(r.intersection.p) + ' <small>' + pressureLabel() + '</small>';
+        PVReport.formatPressure(r.intersection.p, pressureSelection().unit) +
+        ' <small>' +
+        pressureLabel() +
+        '</small>';
       $('vsat').innerHTML =
-        num(r.intersection.v) + ' <small>' + $('vunit').value + '</small>';
+        PVReport.formatVolume(r.intersection.v) +
+        ' <small>' +
+        $('vunit').value +
+        '</small>';
       $('psatSub').textContent = $('temp').value
         ? `Test temperature ${$('temp').value} ${$('tunit').value}`
         : 'Graphical estimate';
@@ -267,15 +273,84 @@ function render() {
       (points.length
         ? minimumMessage() + ' Points may be left out of both fits.'
         : 'Select a fit tool, then click the points to use.') + note;
+  resultNotice();
   table();
   chart();
   equations();
   yCheck();
   updateWorkspace();
 }
+// A warning that affects whether Psat can be used sits directly under the result.
+function resultNotice() {
+  const box = $('resultNotice'),
+    r = result;
+  const text = r
+    ? r.intersection
+      ? r.warning
+      : 'No supported crossing for the current selections. Adjust the point groups or trend shapes in 3. Adjust fit, or run Deep fit.'
+    : '';
+  box.hidden = !text;
+  box.innerHTML = text
+    ? `<span>${esc(text)}</span><button type="button" data-notice-action="adjust">Review in 3. Adjust fit</button>`
+    : '';
+  const button = box.querySelector?.('[data-notice-action]');
+  if (button)
+    button.onclick = () =>
+      document.querySelector('.fit-section')?.scrollIntoView?.({ behavior: 'smooth' });
+}
 // Major grid divisions on the 900 × 500 plot area (100 px squares).
 const X_DIV = 9,
   Y_DIV = 5;
+// Desktop keeps the fixed 1020 × 620 drawing. Below 700 px the chart is drawn at its real
+// width (like the dew-point charts) so text stays readable; grid squares stay square.
+let chartGeom = null;
+function chartGeometry() {
+  const width = $('chart').clientWidth || 1020;
+  if (width >= 700)
+    return {
+      W: 1020,
+      H: 620,
+      l: 90,
+      rt: 30,
+      t: 40,
+      b: 80,
+      xDiv: X_DIV,
+      yDiv: Y_DIV,
+      tick: 12,
+      title: 13,
+      narrow: false,
+      detail: { x: 40, w: 950, h: 210, extra: 230 },
+    };
+  const W = Math.max(300, Math.round(width)),
+    l = 58,
+    rt = 14,
+    t = 26,
+    b = 58,
+    xDiv = 4,
+    yDiv = 5,
+    cell = (W - l - rt) / xDiv,
+    H = t + cell * yDiv + b;
+  return {
+    W,
+    H,
+    l,
+    rt,
+    t,
+    b,
+    xDiv,
+    yDiv,
+    tick: 11.5,
+    title: 12.5,
+    narrow: true,
+    detail: { x: 0, w: W, h: 190, extra: 200 },
+  };
+}
+function psatLabelWidth(G) {
+  const c = result?.intersection;
+  if (!c) return 0;
+  const text = `Psat ${PVReport.formatPressure(c.p, pressureSelection().unit)} ${pressureLabel()}`;
+  return text.length * 13 * 0.56;
+}
 function chart() {
   if (!points.length) {
     autoBounds = null;
@@ -285,12 +360,10 @@ function chart() {
       '<div class="empty"><div class="empty-chart-icon">⌁</div><h3>Add your measurements</h3><p>Choose a test type, paste data, then select <strong>Plot graph</strong>.</p></div>';
     return;
   }
-  const W = 1020,
-    H = 620,
-    l = 90,
-    rt = 30,
-    t = 40,
-    b = 80,
+  const G = (chartGeom = chartGeometry()),
+    { W, H, l, rt, t, b } = G,
+    pw = W - l - rt,
+    ph = H - t - b,
     r = result,
     c = r?.intersection,
     volumes = points.map((p) => p.v),
@@ -309,9 +382,9 @@ function chart() {
   const vAxis = PVReport.niceAxis(
       Math.max(0, vmin - vs * 0.045),
       vmax + vs * 0.045,
-      X_DIV,
+      G.xDiv,
     ),
-    pAxis = PVReport.niceAxis(Math.max(0, pmin - ps * 0.07), pmax + ps * 0.1, Y_DIV);
+    pAxis = PVReport.niceAxis(Math.max(0, pmin - ps * 0.07), pmax + ps * 0.1, G.yDiv);
   ({ min: vmin, max: vmax } = vAxis);
   ({ min: pmin, max: pmax } = pAxis);
   autoBounds = { vmin, vmax, pmin, pmax };
@@ -328,38 +401,40 @@ function chart() {
       : '');
   const x = (v) => l + ((v - vmin) / (vmax - vmin)) * (W - l - rt),
     y = (p) => H - b - ((p - pmin) / (pmax - pmin)) * (H - t - b);
-  let h = `<svg id="pvplot" viewBox="0 0 ${W} ${c ? H + 230 : H}" role="img" aria-label="Pressure on vertical axis, volume on horizontal axis; independent branch fits and their intersection"><desc>Graphical pressure-volume analysis. Changing axis limits changes only the view, not the fitted result.</desc><defs><clipPath id="area"><rect x="${l}" y="${t}" width="${W - l - rt}" height="${H - t - b}"/></clipPath></defs>`;
+  let h = `<svg id="pvplot" viewBox="0 0 ${W} ${c ? H + G.detail.extra : H}" role="img" aria-label="Pressure on vertical axis, volume on horizontal axis; independent branch fits and their intersection"><desc>Graphical pressure-volume analysis. Changing axis limits changes only the view, not the fitted result.</desc><defs><clipPath id="area"><rect x="${l}" y="${t}" width="${W - l - rt}" height="${H - t - b}"/></clipPath></defs>`;
   const grid = $('grid').value || 'paper';
-  h += `<rect x="${l}" y="${t}" width="900" height="500" fill="white"/>`;
+  h += `<rect x="${l}" y="${t}" width="${pw}" height="${ph}" fill="white"/>`;
   if (r && $('shade').checked) {
     for (const [name, f, color] of [
       ['high', r.high, '#0f766e'],
       ['low', r.low, '#c05a13'],
     ])
-      h += `<rect clip-path="url(#area)" data-region="${name}" x="${x(f.min)}" y="${t}" width="${Math.max(0, x(f.max) - x(f.min))}" height="500" fill="${color}" opacity=".055"><title>Selected ${name}-pressure fitting range</title></rect>`;
-    h += `<rect clip-path="url(#area)" data-region="gap" x="${x(r.gap[0])}" y="${t}" width="${Math.max(0, x(r.gap[1]) - x(r.gap[0]))}" height="500" fill="#758499" opacity=".065"><title>Interval between selected fitting ranges</title></rect>`;
+      h += `<rect clip-path="url(#area)" data-region="${name}" x="${x(f.min)}" y="${t}" width="${Math.max(0, x(f.max) - x(f.min))}" height="${ph}" fill="${color}" opacity=".055"><title>Selected ${name}-pressure fitting range</title></rect>`;
+    h += `<rect clip-path="url(#area)" data-region="gap" x="${x(r.gap[0])}" y="${t}" width="${Math.max(0, x(r.gap[1]) - x(r.gap[0]))}" height="${ph}" fill="#758499" opacity=".065"><title>Interval between selected fitting ranges</title></rect>`;
   }
 
-  for (let i = 0; i <= 45; i++) {
-    let xx = l + i * 20,
+  // Minor lines every fifth of a major square.
+  const minor = pw / (G.xDiv * 5);
+  for (let i = 0; i <= G.xDiv * 5; i++) {
+    let xx = l + i * minor,
       major = i % 5 === 0;
     if (grid === 'none' || (!major && grid !== 'paper')) continue;
     h += `<path d="M${xx} ${t}V${H - b}" stroke="${major ? '#dbe4df' : '#f1f5f3'}" stroke-width="${major ? 1.2 : 0.6}"/>`;
   }
-  for (let i = 0; i <= 25; i++) {
-    let yy = t + i * 20,
+  for (let i = 0; i <= Math.round(ph / minor); i++) {
+    let yy = t + i * minor,
       major = i % 5 === 0;
     if (grid === 'none' || (!major && grid !== 'paper')) continue;
     h += `<path d="M${l} ${yy}H${W - rt}" stroke="${major ? '#dbe4df' : '#f1f5f3'}" stroke-width="${major ? 1.2 : 0.6}"/>`;
   }
-  h += `<rect x="${l}" y="${t}" width="900" height="500" fill="none" stroke="#8191a4" stroke-width="1"/><path d="M${l} ${t}V${H - b}H${W - rt}" fill="none" stroke="#34475c" stroke-width="1.8"/>`;
-  for (let i = 0; i <= X_DIV; i++) {
-    let v = vmin + ((vmax - vmin) * i) / X_DIV;
-    h += `<path d="M${x(v)} ${H - b}v6" stroke="#34475c"/><text x="${x(v)}" y="${H - b + 26}" text-anchor="middle" font-size="12" fill="#46596e">${axisTick(v, (vmax - vmin) / X_DIV)}</text>`;
+  h += `<rect x="${l}" y="${t}" width="${pw}" height="${ph}" fill="none" stroke="#8191a4" stroke-width="1"/><path d="M${l} ${t}V${H - b}H${W - rt}" fill="none" stroke="#34475c" stroke-width="1.8"/>`;
+  for (let i = 0; i <= G.xDiv; i++) {
+    let v = vmin + ((vmax - vmin) * i) / G.xDiv;
+    h += `<path d="M${x(v)} ${H - b}v6" stroke="#34475c"/><text x="${x(v)}" y="${H - b + (G.narrow ? 21 : 26)}" text-anchor="middle" font-size="${G.tick}" fill="#46596e">${axisTick(v, (vmax - vmin) / G.xDiv)}</text>`;
   }
-  for (let i = 0; i <= Y_DIV; i++) {
-    let p = pmin + ((pmax - pmin) * i) / Y_DIV;
-    h += `<path d="M${l - 6} ${y(p)}h6" stroke="#34475c"/><text x="${l - 13}" y="${y(p) + 4}" text-anchor="end" font-size="12" fill="#46596e">${axisTick(p, (pmax - pmin) / Y_DIV)}</text>`;
+  for (let i = 0; i <= G.yDiv; i++) {
+    let p = pmin + ((pmax - pmin) * i) / G.yDiv;
+    h += `<path d="M${l - 6} ${y(p)}h6" stroke="#34475c"/><text x="${l - (G.narrow ? 9 : 13)}" y="${y(p) + 4}" text-anchor="end" font-size="${G.tick}" fill="#46596e">${axisTick(p, (pmax - pmin) / G.yDiv)}</text>`;
   }
   function path(f, start, end, color, dashed) {
     let d = '';
@@ -382,7 +457,7 @@ function chart() {
       if (target < f.min) h += path(f, target, f.min, color, true);
     }
     if (c && inside(c)) {
-      h += `<path d="M${l} ${y(c.p)}H${x(c.v)}V${H - b}" fill="none" stroke="#718378" stroke-dasharray="4 5"/><circle cx="${x(c.v)}" cy="${y(c.p)}" r="7" fill="white" stroke="#19352f" stroke-width="2.5"/><text x="${Math.min(W - 180, x(c.v) + 15)}" y="${y(c.p) - 17}" font-size="13" fill="#19352f" stroke="white" stroke-width="5" paint-order="stroke">${phaseSymbol()} ${num(c.p)} ${pressureLabel()}</text>`;
+      h += `<path d="M${l} ${y(c.p)}H${x(c.v)}V${H - b}" fill="none" stroke="#718378" stroke-dasharray="4 5"/>${G.narrow ? `<path data-psat-leader="true" d="M${W - rt - 6 - psatLabelWidth(G) / 2} ${t + 27}L${x(c.v) + 5} ${y(c.p) - 7}" stroke="#19352f" stroke-width="1" stroke-dasharray="2 3" fill="none"/>` : ''}<circle cx="${x(c.v)}" cy="${y(c.p)}" r="7" fill="white" stroke="#19352f" stroke-width="2.5"/><text x="${G.narrow ? W - rt - 6 - psatLabelWidth(G) : Math.max(l + 6, Math.min(W - rt - 6 - psatLabelWidth(G), x(c.v) + 15))}" y="${G.narrow ? t + 20 : Math.max(t + 16, y(c.p) - 17)}" font-size="13" fill="#19352f" stroke="white" stroke-width="5" paint-order="stroke">Psat ${PVReport.formatPressure(c.p, pressureSelection().unit)} ${pressureLabel()}</text>`;
     }
   }
   const autoExcluded = new Set(deepFitExcluded().map((p) => p.id));
@@ -408,7 +483,7 @@ function chart() {
     }
   });
   h += `</g>`;
-  h += `<text x="${(W + l - rt) / 2}" y="${H - 13}" text-anchor="middle" font-size="13" fill="#52685b">Volume (${$('vunit').value})</text><text transform="translate(22 ${(H - b + t) / 2}) rotate(-90)" text-anchor="middle" font-size="13" fill="#52685b">Pressure (${pressureLabel()})</text>${c ? PVReport.detailSvg(currentReport(), W - l - rt + 50, 210).replace('<svg ', `<svg x="${l - 50}" y="${H + 10}" `) : ''}</svg>`;
+  h += `<text x="${(W + l - rt) / 2}" y="${H - (G.narrow ? 10 : 13)}" text-anchor="middle" font-size="${G.title}" fill="#52685b">Volume (${$('vunit').value})</text><text transform="translate(${G.narrow ? 15 : 22} ${(H - b + t) / 2}) rotate(-90)" text-anchor="middle" font-size="${G.title}" fill="#52685b">Pressure (${pressureLabel()})</text>${c ? PVReport.detailSvg(currentReport(), G.detail.w, G.detail.h).replace('<svg ', `<svg x="${G.detail.x}" y="${H + 10}" `) : ''}</svg>`;
   $('chart').innerHTML = h;
   $('chart')
     .querySelectorAll('[data-id]')
@@ -544,7 +619,7 @@ function currentReport() {
   return PVReport.buildModel({
     points,
     result,
-    caseName: $('case').value,
+    caseName: caseNameFor('bubble'),
     phase: $('phase').value,
     pressureUnit: pressureSelection().unit,
     pressureBasis: pressureSelection().basis,
@@ -555,6 +630,7 @@ function currentReport() {
     syntheticDemo: demo,
     grid: $('grid').value,
     showPointNumbers: $('pointNumbers').checked,
+    includeDetails: $('reportDetails').checked,
     yCheck: yResult && {
       pb: yResult.best.pb,
       vb: yResult.best.vb,
@@ -614,7 +690,7 @@ $('export').onclick = () => {
   let r = result,
     record = {
       application: 'Psat Curve Lab v18',
-      case: $('case').value,
+      case: caseNameFor('bubble'),
       syntheticDemo: demo,
       method: 'Independent pressure-versus-volume least-squares branch fits',
       temperature: $('temp').value || null,
@@ -741,7 +817,12 @@ function redrawYChart() {
     $('yChart').innerHTML = yChart(yResult, pressureLabel());
 }
 $('yCheck').ontoggle = redrawYChart;
-window.addEventListener?.('resize', redrawYChart);
+window.addEventListener?.('resize', () => {
+  redrawYChart();
+  if (!points.length || $('bubbleWorkspace').hidden) return;
+  const next = chartGeometry();
+  if (!chartGeom || next.W !== chartGeom.W) chart();
+});
 function esc(value) {
   return String(value).replace(
     /[&<>"']/g,
@@ -825,12 +906,15 @@ function setupPhase() {
     direction = $('direction').value || 'unknown';
   ['data', 'file', 'demo', 'load'].forEach((id) => ($(id).disabled = !valid));
   $('boundaryField').hidden = !dew;
+  // Dew point uses the dedicated two-graph workflow (dew.js); bubble point keeps the
+  // branch-intersection workspace.
+  $('dewWorkflow').hidden = !dew;
+  $('bubbleWorkspace').hidden = dew;
+  $('punitField').hidden = dew;
+  $('vunitField').hidden = dew;
+  document.body.classList.toggle('dew-mode', dew);
   $('psatTitle').textContent =
-    phase === 'bubble'
-      ? 'ESTIMATED BUBBLE PRESSURE · Pb'
-      : dew
-        ? 'ESTIMATED DEW PRESSURE · Pd'
-        : 'ESTIMATED Psat';
+    phase === 'bubble' ? 'Psat · BUBBLE POINT' : dew ? 'Psat · DEW POINT' : 'Psat';
   let text = 'Select the phase above to unlock data entry.',
     high = '',
     low = '';
@@ -868,8 +952,9 @@ function setupPhase() {
         text =
           'Dew point: the boundary where liquid first appears from a gas when entering the two-phase region. Select upper or lower boundary before interpreting the regions.';
     }
-    text +=
-      ' The selection changes the expected phase labels, not the pressure–volume axes or the fitting equations.';
+    text += dew
+      ? ' Dew point uses the two-graph workflow below: Pdew from the zero-liquid intercept of the liquid-condensate readings, then the total cell volume at Pdew.'
+      : ' The selection changes the expected phase labels, not the pressure–volume axes or the fitting equations.';
   }
   text += ' Units label your input; they do not convert its values.';
   $('phaseContext').textContent = text;
@@ -885,10 +970,39 @@ function setupPhase() {
       ? 'Example data only — not a lower-dew simulation.'
       : $('demoNote').textContent;
 }
+// Each analysis keeps its own case name: the two modes can hold different samples.
+// One input is shown; switching modes stores its value with the analysis being left.
+const caseNames = { bubble: '', dew: '' };
+let casePhase = $('phase').value;
+const PHASE_NAME = { bubble: 'Bubble point', dew: 'Dew point' };
+function switchCaseName(next) {
+  const typed = $('case').value;
+  if (casePhase in caseNames) caseNames[casePhase] = typed;
+  else if (typed && next in caseNames && !caseNames[next]) caseNames[next] = typed;
+  casePhase = next;
+  if (next in caseNames) $('case').value = caseNames[next];
+  updateCaseLabel();
+}
+function caseNameFor(phase) {
+  return phase === casePhase ? $('case').value : caseNames[phase] || '';
+}
+function updateCaseLabel() {
+  const phase = $('phase').value,
+    other = phase === 'bubble' ? 'dew' : phase === 'dew' ? 'bubble' : null,
+    otherName = other ? caseNameFor(other).trim() : '';
+  $('caseLabel').textContent =
+    phase in PHASE_NAME ? 'Case name · ' + PHASE_NAME[phase].toLowerCase() : 'Case name';
+  $('caseNote').textContent = other
+    ? `Saved with this ${PHASE_NAME[phase].toLowerCase()} analysis.` +
+      (otherName ? ` ${PHASE_NAME[other]} case: “${otherName}”.` : '')
+    : '';
+}
 ['phase', 'direction', 'boundary'].forEach(
   (id) =>
     ($(id).onchange = () => {
+      if (id === 'phase') switchCaseName($('phase').value);
       setupPhase();
+      if (typeof dewOnPhase === 'function') dewOnPhase();
       if (['bubble', 'dew'].includes($('phase').value)) fitNow();
       else {
         stopFit();
@@ -917,7 +1031,8 @@ function updateWorkspace() {
     'Y: Pressure (' + pressureLabel() + ') · X: Volume (' + $('vunit').value + ')';
   $('pointReadout').textContent = '';
   const ready = !!result?.intersection;
-  $('present').disabled = !ready;
+  $('present').disabled = !ready || $('phase').value === 'dew';
+  $('reportDetails').disabled = !ready;
   $('print').disabled = !ready;
   $('savePdf').disabled = !ready;
   $('undo').disabled = !history.length;
@@ -1087,8 +1202,9 @@ function zoomView(direction) {
     );
     return PVReport.alignedAxis(value - (divisions * step) / 2, step, divisions);
   }
-  const v = axis(B.vmin, B.vmax, autoBounds.vmin, autoBounds.vmax, X_DIV, center.v),
-    p = axis(B.pmin, B.pmax, autoBounds.pmin, autoBounds.pmax, Y_DIV, center.p);
+  const G = chartGeom || chartGeometry();
+  const v = axis(B.vmin, B.vmax, autoBounds.vmin, autoBounds.vmax, G.xDiv, center.v),
+    p = axis(B.pmin, B.pmax, autoBounds.pmin, autoBounds.pmax, G.yDiv, center.p);
   applyView({ vmin: v.min, vmax: v.max, pmin: p.min, pmax: p.max });
   zoomTarget = { ...center };
 }
@@ -1110,8 +1226,9 @@ $('zoomOut').onclick = () => zoomView('out');
 $('focusScale').onclick = () => {
   if (!result?.intersection) return;
   const D = PVReport.detailBounds(currentReport()),
-    v = PVReport.niceAxis(D.vmin, D.vmax, X_DIV),
-    p = PVReport.niceAxis(D.pmin, D.pmax, Y_DIV);
+    G = chartGeom || chartGeometry(),
+    v = PVReport.niceAxis(D.vmin, D.vmax, G.xDiv),
+    p = PVReport.niceAxis(D.pmin, D.pmax, G.yDiv);
   applyView({ vmin: v.min, vmax: v.max, pmin: p.min, pmax: p.max });
   zoomTarget = { ...result.intersection };
 };
@@ -1132,6 +1249,9 @@ $('panGraph').onclick = () => togglePan(!panMode);
 function plotPosition(event) {
   const svg = $('chart').querySelector('svg');
   if (!svg) return null;
+  const G = chartGeom || chartGeometry(),
+    pw = G.W - G.l - G.rt,
+    ph = G.H - G.t - G.b;
   let x, y;
   if (svg.createSVGPoint && svg.getScreenCTM?.()) {
     const p = svg.createSVGPoint();
@@ -1143,15 +1263,15 @@ function plotPosition(event) {
   } else {
     const rect = svg.getBoundingClientRect?.();
     if (!rect || !rect.width || !rect.height) return null;
-    const height = result?.intersection ? 850 : 620;
-    const scale = Math.min(rect.width / 1020, rect.height / height);
-    x = (event.clientX - rect.left - (rect.width - 1020 * scale) / 2) / scale;
+    const height = result?.intersection ? G.H + G.detail.extra : G.H;
+    const scale = Math.min(rect.width / G.W, rect.height / height);
+    x = (event.clientX - rect.left - (rect.width - G.W * scale) / 2) / scale;
     y = (event.clientY - rect.top - (rect.height - height * scale) / 2) / scale;
   }
   return {
-    u: (x - 90) / 900,
-    v: (y - 40) / 500,
-    inside: x >= 90 && x <= 990 && y >= 40 && y <= 540,
+    u: (x - G.l) / pw,
+    v: (y - G.t) / ph,
+    inside: x >= G.l && x <= G.l + pw && y >= G.t && y <= G.t + ph,
   };
 }
 function zoomAt(factor, u = 0.5, v = 0.5) {

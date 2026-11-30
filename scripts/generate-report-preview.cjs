@@ -49,6 +49,7 @@ function model() {
     boundary: 'upper',
     syntheticDemo: true,
     grid: 'paper',
+    includeDetails: true,
     date: '18 Nov 2026',
     yCheck: {
       pb: y.best.pb,

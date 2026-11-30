@@ -11,12 +11,15 @@
 - Axis scaling, out-of-view reporting, finite/ordered limit validation and unchanged fits/point groups/history when zooming.
 - Current-case report snapshots, excluded-point visibility, safe HTML payloads, separate actions and one-page vector A4 PDF generation.
 - Source syntax, HTML control wiring, static assets and local development-server routes.
+- Dew-point two-graph workflow (`test/dew.test.cjs`): a synthetic regression set with the shape of a real onset (four-point Psat 4080.34 psi, cell volume 71.5948 mL; laboratory verification readings are not committed), blank versus explicit-zero cells, invalid fits (positive slope, too few pressure levels, no onset), detection limit, flagged and noisy early readings, out-of-interval flags, exact pressure match, fewer than five readings per side, missing bracket, duplicate-pressure rules, PCHIP no-overshoot, column/unit/scan-type detection, CVD-only import, run selection, temperature variation, raw/corrected switching and returning to the bubble workflow.
 
 These checks establish implementation behavior on the tested inputs. They do not measure real-fluid Psat accuracy or instrument uncertainty.
 
 ## Verification limits
 
 The UI smoke tests run in a fake DOM rather than a browser. They cannot verify pinned scrolling, responsive layout, pointer/keyboard focus behavior, print pagination, SVG appearance or real file-download behavior.
+
+The dew-point workflow was viewed in headless Chromium at 1440 × 900 and 390 × 844 during development (no horizontal scroll, readable chart text); this is not a formal visual sign-off. No published dew-point dataset with an independently reported visual dew point has been checked yet.
 
 No browser visual sign-off is recorded. No real laboratory reference dataset or independent phase-observation benchmark is included. Synthetic data should not be used as evidence of general fluid performance.
 

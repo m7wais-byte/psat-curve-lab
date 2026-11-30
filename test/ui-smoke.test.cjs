@@ -22,7 +22,8 @@ test('phase/direction labels change without silently changing the numerical resu
   h.get('phase').value = 'dew';
   h.get('phase').onchange();
   assert.match(h.get('highLegend').textContent, /gas expected/);
-  assert.match(h.get('chart').innerHTML, /Pd /);
+  assert.match(h.get('chart').innerHTML, /Psat 1,000\.00 psig/);
+  assert.equal(h.get('psatTitle').textContent, 'Psat · DEW POINT');
   h.get('direction').value = 'increasing';
   h.get('direction').onchange();
   assert.match(h.get('phaseContext').textContent, /reverse compression/);

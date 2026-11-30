@@ -161,6 +161,54 @@ For a correct `Pb`, `Y` is expected to be close to a straight line in pressure; 
 
 Points just below `Pb` have small `V/Vb − 1`, so their `Y` values are sensitive to volume error. The check assumes the low-pressure branch is the two-phase region of a bubble-point expansion; it is not applied to dew points. Like the graphical method, it is not validated against laboratory references. A difference between the two estimates is a reason to review the selection and data, not proof that either is correct.
 
+## Dew point: two-graph workflow
+
+Selecting **Dew point** replaces the branch-intersection workspace with a dedicated workflow (`public/dew.js`, numerical functions `parseTable`, `detectColumns`, `dewPointFit`, `dewVolume`, `pchip` and `scanType` in `public/engine.js`). The bubble-point workflow above is unchanged. Research, sources and the comparison of alternatives are in [DEW_POINT_RESEARCH.md](DEW_POINT_RESEARCH.md).
+
+### Data
+
+- A delimited table with a header row. The delimiter is tab, then comma, then semicolon, from the first line; with any of these, empty cells stay **blank** (`null`) and are never read as zero. Whitespace-separated tables cannot hold blank cells. Text that is not a plain decimal is invalid and ignored. At most 2,000 rows.
+- Column roles are guessed from header words and can be changed: pressure, liquid volume raw/corrected, total cell volume raw/corrected, temperature, run/test ID, test type/stage, source row ID. A liquid or total column without "corrected"/"adjusted" is treated as the raw (as-reported) column. Without a header, columns are assumed to be pressure, liquid, total.
+- One run is analysed at a time. Rows keep their source line number; a mapped row-ID column supplies the displayed label.
+- Units are read from header labels (`psia`, `psig`, `psi`, `bar`, `kPa`, `MPa`; `µL`/`uL`, `mL`, `cc`, `cm³`, `%`) and only label values. A plain `psi` (or `bar`) label is shown as **basis not confirmed** until the user selects absolute or gauge. Pdew is reported on the same basis as the input; no conversion is made.
+- Each graph has its own volume basis. The default is **corrected** when the mapped corrected column has at least one valid reading in the selected run, otherwise raw. The whole graph uses that one column.
+- Scan type comes from the test-type column, else the run label: `CCE`, `CME`, `constant composition/mass`, `saturation scan`, `original` or `pre-depletion` → saturation scan; `CVD`, `depletion` or `constant volume` → depletion stage; otherwise unknown (the user is asked to confirm). A depletion run is not analysed; if every run is a depletion stage, the user is told that the original CCE or pre-depletion scan is required. Reported Pdew and Vdew can be entered and are shown separately, never used in the calculation.
+- Temperature: if the selected run's temperature range exceeds **0.5** (in the data's own unit), it is flagged as not isothermal. This threshold is an implementation choice.
+- The workflow covers the **upper (retrograde)** dew point. With the lower boundary selected, no estimate is made.
+
+### Graph 1 — liquid volume (Y) vs pressure (X)
+
+1. Readings with a valid pressure are ordered by decreasing pressure (depressurization), ties in source order.
+2. Each liquid reading is: flagged (operator exclusion), blank, invalid (non-numeric or negative), zero (exactly 0), at/below the detection limit (`0 < V ≤ limit`), or positive (`V > limit`). The detection limit defaults to 0.
+3. **Onset** is the first positive reading followed by two more positive readings among the numeric, unflagged readings. Positive readings above onset are not used and are flagged as isolated. The **last zero** is the nearest zero/below-limit reading above onset; the **first positive** is the onset reading.
+4. **Eligible** readings run from onset down to, not including, the next zero/below-limit reading.
+5. Default fit: the first **4** eligible readings, or 3 if only 3 exist (selectable 3, 4 or 5). Manual selection may use any positive readings. At least **3 distinct pressures** are required.
+6. Ordinary least squares, liquid residuals:
+
+```text
+V_liq = m·P + b          Pdew = −b / m
+```
+
+7. The result is suppressed, with the reason shown, unless `m < 0` and `Pdew > max(P_fit)`.
+8. Observation interval `[P_firstPositive, P_lastZero]`. An estimate above the last zero or below the first positive (relative tolerance 1e−9) is flagged for review. A missing end is named.
+9. **Fit sensitivity**: separate fits to the first 3, 4 and 5 eligible readings where available, with the rows used and the spread of valid estimates. It is not a confidence interval; none is reported because near-onset residuals are systematic rather than independent random errors.
+
+### Graph 2 — pressure (Y) vs total cell volume (X)
+
+1. Readings with a valid pressure and a positive numeric volume in the chosen column are used; others are listed as missing.
+2. Readings at the same pressure are a duplicate level. Identical volumes (relative 1e−12) merge. Conflicting volumes need a rule — first, last or mean; with the default "ask", a conflict in the displayed window makes Vdew unavailable.
+3. Displayed window: up to **5** nearest distinct pressures above Pdew and 5 below, with the count on each side.
+4. If a level equals Pdew (relative tolerance 1e−9), its measured volume is used. Otherwise, with the nearest levels `P_hi > Pdew > P_lo`:
+
+```text
+Vdew = V_hi + (V_lo − V_hi) · (P_hi − Pdew) / (P_hi − P_lo)
+```
+
+Pdew is used at full precision; only displayed values are rounded. Without a level on both sides and no exact match, Vdew is unavailable.
+
+5. `V_lo ≤ V_hi` across the bracket is flagged as an unexpected trend; any non-decreasing volume step with rising pressure in the window is flagged too.
+6. The chart joins measured levels with straight segments, highlights the bracket segment and draws the Pdew/Vdew guides to the calculated point, which lies on that segment. A Fritsch–Carlson PCHIP value through the displayed window is reported as a comparison only.
+
 ## What is not implemented
 
 - Calibrated confidence intervals, uncertainty propagation or intersection sensitivity analysis.

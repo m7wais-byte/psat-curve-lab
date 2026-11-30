@@ -10,11 +10,12 @@ The application is buildless and serves static runtime files:
 | `public/style.css`     | Responsive page styling, square-grid context, pinned results, point tools, presentation and print styles |
 | `public/engine.js`     | Input parsing, least-squares regression, root calculation and automatic branch suggestion                |
 | `public/fit-worker.js` | Dedicated deep-search worker and progress/result protocol                                                |
-| `public/report.js`     | A4 HTML and vector PDF case reports using locally vendored jsPDF                                         |
+| `public/report.js`     | A4 HTML and vector PDF reports for both modes (jsPDF, vendored); chart scenes rendered as SVG or PDF     |
 | `public/vaps-logo.svg` | Vector header logo                                                                                       |
 | `public/app.js`        | Browser state, DOM rendering, SVG generation, metadata interpretation, undo and exports                  |
+| `public/dew.js`        | Dew-point two-graph workflow: table import, column mapping, Graph 1/Graph 2 SVG, flags and JSON export   |
 
-`engine.js` supports browser `window.PV` and CommonJS `require`. HTML loads the engine before the app. The query suffixes in asset URLs are cache-busting labels inherited from the working app, not a build system.
+`engine.js` supports browser `window.PV` and CommonJS `require`. HTML loads the engine before the app, and `dew.js` after `app.js` (it reuses `$`, `num`, `esc`, `axisTick` and `download`). The query suffixes in asset URLs are cache-busting labels inherited from the working app, not a build system.
 
 No framework, remote fonts, external graph libraries, analytics, API keys or database are used. The pinned jsPDF runtime is vendored locally for report export. The local development server uses only Node built-ins.
 
@@ -79,6 +80,8 @@ npm run preview
 ```
 
 `test/report-preview.test.cjs` rebuilds both files in memory and fails if the committed copies are stale. The generated HTML is excluded from Prettier so it stays byte-identical.
+
+Dew-point charts are built in `dew.js` as _scenes_ (plain path/circle/rect/text primitives). `PVReport.sceneSvg` draws them on screen and in the HTML report and `PVReport.scenePdf` draws the same scenes as native PDF vectors, so the three outputs match. A dew-point report model has `kind: 'dew'`; `PVReport.html`, `createPdf`, `open` and `save` dispatch on it and share the bubble-point header, typography and footer.
 
 The main application uses `public/report.js` to snapshot the current measurements, assignments, coefficients and metadata. Print opens an A4 HTML document; Save as PDF generates a vector A4 document using the locally vendored jsPDF 4.2.1 bundle. Reports evaluate the existing fits without refitting and show all measurements, independently of viewport zoom.
 
