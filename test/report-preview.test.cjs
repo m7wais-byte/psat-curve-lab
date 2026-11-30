@@ -18,7 +18,7 @@ test('preview model is the engine fit of the fixed example, including excluded p
   const { model } = build();
   assert.equal(model.points.length, EXAMPLE.length);
   assert.equal(model.points.filter((p) => p.group === 'none').length, 3);
-  assert.equal(PVReport.label(model), 'Pb: 1,006.90 psig @ 34.998 cc');
+  assert.equal(PVReport.label(model), 'Psat: 1,006.90 psig @ 34.998 cc');
   assert.equal(model.high.rSquared.toFixed(6), '0.999991');
   assert.equal(model.low.rSquared.toFixed(6), '0.998976');
   assert(model.syntheticDemo, 'example data is labelled as example data');
@@ -27,7 +27,7 @@ test('preview model is the engine fit of the fixed example, including excluded p
 
 test('preview HTML is the live A4 report with overview, detail panel and Y-function check', () => {
   assert.match(html, /EXAMPLE DATA/);
-  assert.match(html, /Estimated bubble-point pressure · Pb/);
+  assert.match(html, /Psat · Bubble point/);
   assert.match(html, /Quadratic curves/);
   assert.match(html, /18 of 21/);
   assert.match(html, /Y-function check · bubble point/);
@@ -55,8 +55,8 @@ test('preview PDF is one vector A4 page with the detail panel and Y-function che
   assert(/\/MediaBox \[0 0 595\.2\d* 841\.8\d*\]/.test(pdf), 'A4 page');
   assert(!pdf.includes('/Subtype /Image'));
   for (const text of [
-    'Estimated bubble-point pressure - Pb',
-    'Pb: 1,006.90 psig @ 34.998 cc',
+    'Psat - Bubble point',
+    'Psat: 1,006.90 psig @ 34.998 cc',
     'Intersection detail - zoomed axes',
     'Y-function check - bubble point',
     'Most-linear Pb 1,013.00 psig',

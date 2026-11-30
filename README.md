@@ -7,6 +7,7 @@ A focused, browser-local tool for drawing pressure–volume measurements, fittin
 ## What you can do
 
 - Select bubble point or dew point before entering measurements.
+- Dew point: a two-graph workflow — Pdew from the zero-liquid intercept of the liquid-condensate readings, then the total cell volume at Pdew (see `docs/DEW_POINT_RESEARCH.md`).
 - Record the case name, pressure units and basis, volume units, optional temperature, pressure path and dew boundary.
 - Paste two columns from Excel or import CSV / TXT / TSV data.
 - Plot **volume on X** and **pressure on Y**, with square major/minor gridlines.

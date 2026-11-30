@@ -62,6 +62,19 @@ For bubble-point cases, **Y-function check** under Adjust fit gives an independe
 - Points just below Pb are the most sensitive to volume error. If the most-linear Pb sits at the edge of the allowed range, it is not resolved; review the selections.
 - The check never changes the graphical result. A large difference is a reason to review the data and selections, not proof that either value is correct. It is not shown for dew points.
 
+## Dew point: two-graph workflow
+
+Choose **Dew point** (upper / retrograde boundary). The dew-point section replaces the branch-fitting workspace.
+
+1. Paste or upload a table with a header row, for example `Run, Temperature (°F), Pressure (psi), Liquid corrected (µL), Total volume corrected (mL)`, and select **Read table**. Leave missing readings blank; type `0` only for an observed zero.
+2. Check **Columns, run and units**: each role can be remapped, one run is analysed at a time, and a `psi` column stays "basis not confirmed" until you choose absolute or gauge.
+3. **Graph 1** fits a line through the first four positive liquid readings after onset (three if only three) and extrapolates it to zero liquid. Change the count, set an instrument detection limit, tick **Flag** to exclude a reading, or tick **Fit** / click points to choose them manually. Compare the 3/4/5-point **fit sensitivity** and an optional visual dew point.
+4. **Graph 2** shows up to five pressures each side of Pdew and reads the total cell volume on the straight segment between the two bracketing readings.
+5. Psat and the cell volume at Psat appear in the result strip, with any blocking warning directly underneath. Routine settings are in 3. Adjust fit; fit sensitivity, manual fit selection, reported values, diagnostics and the JSON download are in the collapsed **Analysis details**.
+6. Use **Print report** or **Save PDF**, as in bubble-point mode.
+
+CVD depletion stages cannot be used: select the original CCE or pre-depletion saturation scan. Columns & units opens automatically only when the import needs mapping.
+
 ## Adjust the graph scale
 
 The graph navigation buttons stay visible above the plot:
@@ -85,8 +98,16 @@ The current scale is retained when adjusting points or the background. Editing/i
 Presentation view becomes available once there is an intersection. It emphasizes the case context, result strip and graph; editing controls are hidden and graph reassignment is disabled. Use Edit or Escape to return. Any review warning and the synthetic-example label remain visible.
 
 - **Save graph:** downloads the current SVG plot, including axes, fitted curves, points and optional shading. The surrounding page's case metadata, HTML legend and warnings are not embedded in the SVG. Pair it with the analysis export when preserving context.
-- **Print:** opens the current case as an A4 report and starts the browser print dialog. Allow pop-ups for this site if prompted.
-- **Save as PDF:** downloads a vector A4 report directly. Both actions include case details, separate Psat/Vsat values, the combined pressure/volume annotation inside the graph, both R² values and all excluded points. The report shows the full measurement range regardless of graph zoom. A fitted intersection is required. For case names with non-Latin characters, use Print and choose Save as PDF in the browser.
+  The case name is stored with each analysis, so the bubble-point and dew-point modes can hold different samples; the field label shows which analysis it belongs to and the note under it names the other analysis's case. Each report prints the name of its own analysis.
+
+Both modes use the same layout: data on the left; on the right the case name with **Print report** and **Save PDF**, the Psat result strip, any warning that affects the result (with an action button), the graphs, then 3. Adjust fit.
+
+- **Print report:** opens the current case as an A4 report and starts the browser print dialog (choose Save as PDF there for a browser PDF). Allow pop-ups for this site if prompted.
+- **Save PDF:** downloads a vector A4 report directly.
+- **Include analysis details:** off by default. Bubble point: adds both R² values and the Y-function check. Dew point: adds a second page with the fit equation, fit rows, observation interval, fit sensitivity, the Graph 2 bracket and flags.
+
+The bubble-point report includes case details, Psat and the volume at Psat, the combined annotation inside the graph, a one-line method description and all excluded points. The dew-point report includes the run, temperature (from the data when available), pressure basis, the liquid and total-volume columns used (raw or corrected), Psat, the cell volume at Psat, both graphs with their legends and a method line. A value that is unavailable is replaced by its reason; warnings that affect the result are printed. The report shows the full measurement range regardless of graph zoom. A fitted intersection is required. For case names with non-Latin characters, use Print and choose Save as PDF in the browser.
+
 - **Download analysis (JSON)**, under the collapsed Equations & fit quality panel: downloads JSON with measurements, point assignments, coefficients, errors and metadata. It is a record, not a supported reimport format in this version.
 
 The interface itself does not save cases to disk, localStorage, a database or the cloud. Reloading or closing the page loses the current state unless it was exported.

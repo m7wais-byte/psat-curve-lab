@@ -132,6 +132,10 @@ function harness(options = {}) {
     fs.readFileSync(path.join(__dirname, '../public/app.js'), 'utf8'),
     context,
   );
+  vm.runInContext(
+    fs.readFileSync(path.join(__dirname, '../public/dew.js'), 'utf8'),
+    context,
+  );
   return {
     els,
     get,

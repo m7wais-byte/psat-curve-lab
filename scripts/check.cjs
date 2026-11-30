@@ -11,7 +11,9 @@ for (const directory of ['public', 'scripts', 'test']) {
   }
 }
 const html = fs.readFileSync(path.join(root, 'public/index.html'), 'utf8');
-const app = fs.readFileSync(path.join(root, 'public/app.js'), 'utf8');
+const app =
+  fs.readFileSync(path.join(root, 'public/app.js'), 'utf8') +
+  fs.readFileSync(path.join(root, 'public/dew.js'), 'utf8');
 const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
 assert.equal(ids.length, new Set(ids).size, 'HTML IDs must be unique');
 for (const [, id] of app.matchAll(/\$\('([^']+)'\)/g)) {
