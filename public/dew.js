@@ -28,6 +28,10 @@ const dew = {
   blocked: '',
   scan: 'unknown',
   temperatureSpread: null,
+  // Units found in the column labels, and the user's confirmations for headerless files.
+  unitsFromHeader: { liquid: false, total: false },
+  unitsConfirmed: false,
+  scanConfirmed: false,
   temperatureMean: null,
   notices: [],
 };
@@ -90,9 +94,11 @@ function dewUnitsFromHeaders() {
     PV.headerUnit(dewColumnName('totalRaw')).volume;
   // Reports often give total volume relative to the dew-point volume (dimensionless).
   const totalHeader = dewColumnName('totalCorrected') || dewColumnName('totalRaw') || '';
-  if (dewIsRelativeHeader(totalHeader)) $('dewTotUnit').value = 'Vtot/Vsat';
+  const relative = dewIsRelativeHeader(totalHeader);
+  if (relative) $('dewTotUnit').value = 'Vtot/Vsat';
   else if (tu && tu !== '%')
     $('dewTotUnit').value = /^cm/.test(tu) ? 'cc' : tu === 'ml' ? 'mL' : tu;
+  dew.unitsFromHeader = { liquid: !!lu, total: relative || (!!tu && tu !== '%') };
 }
 function dewIsRelativeHeader(header) {
   return /relative|v\s*_?tot\s*\/\s*v\s*_?(sat|d)\b|\bvt\s*\/\s*v(s|sat|d)\b/i.test(
@@ -183,6 +189,8 @@ function dewRead() {
     return;
   }
   dew.table = parsed;
+  dew.unitsConfirmed = false;
+  dew.scanConfirmed = false;
   dew.roles = PV.detectColumns(parsed.headers);
   // Headerless tables: assume pressure, liquid, total volume order and let the user remap.
   if (!parsed.hasHeader) {
@@ -214,6 +222,14 @@ function dewReadings() {
 // Notices that decide whether a result can be used sit directly under the result strip.
 // Each has an optional action: {label, run} where run names a DEW_ACTIONS entry.
 const DEW_ACTIONS = {
+  scan: () => {
+    dew.scanConfirmed = true;
+    dewCompute();
+  },
+  units: () => {
+    dew.unitsConfirmed = true;
+    dewCompute();
+  },
   mapping: () => {
     $('dewMapping').open = true;
     $('mapPressure').focus?.();
@@ -266,11 +282,21 @@ function dewCompute() {
         'This workflow estimates the upper (retrograde) dew point, where liquid first appears as pressure falls.';
       notice('block', dew.blocked, { label: 'Use upper boundary', run: 'upper' });
     }
-    if (dew.scan === 'unknown')
+    if (dew.scan === 'unknown' && !dew.scanConfirmed)
       notice(
         'review',
         'Scan type not identified from the run or test-type column. Confirm it is a CCE or other constant-composition saturation scan.',
-        { label: 'Check columns', run: 'mapping' },
+        { label: 'Confirm CCE scan', run: 'scan' },
+      );
+    const assumed = [
+      !dew.unitsFromHeader.liquid ? `liquid as ${$('dewLiqUnit').value}` : '',
+      !dew.unitsFromHeader.total ? `total volume as ${$('dewTotUnit').value}` : '',
+    ].filter(Boolean);
+    if (assumed.length && !dew.unitsConfirmed)
+      notice(
+        'review',
+        `Volume units are not in the column headers, so ${assumed.join(' and ')} are assumed. Confirm them, or change them in Columns & units.`,
+        { label: 'Confirm units', run: 'units' },
       );
     const pBad = dew.rows.filter((r) => r.p === null || !Number.isFinite(r.p));
     if (pBad.length)
@@ -440,7 +466,7 @@ function dewRender() {
     : 'Graph 2 · total cell volume at Psat';
   const blocking = dew.notices.filter((n) => n.level === 'block'),
     review = dew.notices.filter((n) => n.level === 'review'),
-    flagCount = (g1?.flags.length || 0) + (g2?.flags.length || 0);
+    flagCount = (g1?.flags.length || 0) + (g2?.flags.length || 0) + review.length;
   let status = 'Awaiting data',
     color = '';
   if (dew.table) {
@@ -458,7 +484,7 @@ function dewRender() {
   $('dewStatus').textContent = status;
   $('dewStatus').style.color = color;
   $('dewStatusSub').textContent = g1
-    ? `${g1.fitRows.length} fit points · ${flagCount} flag${flagCount === 1 ? '' : 's'}`
+    ? `${g1.fitRows.length} fit points · ${flagCount ? `${flagCount} to review` : 'nothing to review'}`
     : '';
   const box = $('dewNotice'),
     shown = [...blocking, ...review];
@@ -1744,6 +1770,14 @@ function dewReportDetails(pl, lu, tu) {
     ...(g1?.flags || []),
     ...(g2?.flags || []),
     ...dew.notices.filter((n) => n.level === 'info').map((n) => n.text),
+    ...(dew.scanConfirmed
+      ? [
+          'Scan type confirmed by the user as a constant-composition (CCE) saturation scan.',
+        ]
+      : []),
+    ...(dew.unitsConfirmed
+      ? [`Volume units confirmed by the user: liquid ${lu}, total ${tu}.`]
+      : []),
   ].map(dewWords);
   if (flags.length) out.push({ heading: 'Flags and data checks', lines: flags });
   return out;
@@ -1774,6 +1808,9 @@ function dewExportRecord() {
     syntheticDemo: dew.demo,
     run: $('dewRun').value,
     scanType: dew.scan,
+    scanConfirmedByUser: dew.scanConfirmed,
+    unitsFromHeader: dew.unitsFromHeader,
+    unitsConfirmedByUser: dew.unitsConfirmed,
     temperatureSpread: dew.temperatureSpread,
     pressure: {
       column: dewColumnName('pressure'),
@@ -1983,15 +2020,14 @@ $('dewResetFit').onclick = () => {
   $('dewFitCount').value = '4';
   dewCompute();
 };
-for (const id of [
-  'dewLimit',
-  'dewDup',
-  'dewPBasis',
-  'dewPUnit',
-  'dewLiqUnit',
-  'dewTotUnit',
-])
+for (const id of ['dewLimit', 'dewDup', 'dewPBasis', 'dewPUnit'])
   $(id).onchange = () => dewCompute();
+// Choosing a volume unit by hand counts as confirming the units.
+for (const id of ['dewLiqUnit', 'dewTotUnit'])
+  $(id).onchange = () => {
+    dew.unitsConfirmed = true;
+    dewCompute();
+  };
 $('dewVisual').oninput =
   $('dewReportedP').oninput =
   $('dewReportedV').oninput =

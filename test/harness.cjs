@@ -91,6 +91,10 @@ function harness(options = {}) {
     grid: 'paper',
     boundary: 'upper',
     direction: 'unknown',
+    // Dew-point unit selects start on their first option, as in index.html.
+    dewPUnit: 'psi',
+    dewLiqUnit: 'µL',
+    dewTotUnit: 'mL',
   };
   for (const [id, value] of Object.entries(defaults)) get(id).value = value;
   get('shade').checked = true;
