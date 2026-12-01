@@ -88,8 +88,23 @@ function dewUnitsFromHeaders() {
   const tu =
     PV.headerUnit(dewColumnName('totalCorrected')).volume ||
     PV.headerUnit(dewColumnName('totalRaw')).volume;
-  if (tu && tu !== '%')
+  // Reports often give total volume relative to the dew-point volume (dimensionless).
+  const totalHeader = dewColumnName('totalCorrected') || dewColumnName('totalRaw') || '';
+  if (dewIsRelativeHeader(totalHeader)) $('dewTotUnit').value = 'Vtot/Vsat';
+  else if (tu && tu !== '%')
     $('dewTotUnit').value = /^cm/.test(tu) ? 'cc' : tu === 'ml' ? 'mL' : tu;
+}
+function dewIsRelativeHeader(header) {
+  return /relative|v\s*_?tot\s*\/\s*v\s*_?(sat|d)\b|\bvt\s*\/\s*v(s|sat|d)\b/i.test(
+    String(header),
+  );
+}
+function dewTotalAxisLabel() {
+  const tu = $('dewTotUnit').value,
+    basis = $('dewTotBasis').value;
+  return tu === 'Vtot/Vsat'
+    ? `Relative total volume (Vtot/Vsat, ${basis})`
+    : `Total cell volume (${tu}, ${basis})`;
 }
 function dewRuns() {
   if (!dew.table) return [];
@@ -1166,7 +1181,7 @@ function dewScene2(W, H, view = dew.view2) {
     H,
     [Math.max(0, vLo - vPad), vHi + vPad],
     [Math.max(0, pLo - pPad), pHi + pPad],
-    `Total cell volume (${tu}, ${$('dewTotBasis').value})`,
+    dewTotalAxisLabel(),
     dewPressureAxisLabel(),
   );
   const { x, y, m } = f,
