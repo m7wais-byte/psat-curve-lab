@@ -465,3 +465,53 @@ S,3700,7.29,1.0990`);
   assert.match(R.html(m), /Vtot\/Vsat/);
   assert.equal(R.createPdf(m, jsPDF).getNumberOfPages(), 1);
 });
+
+test('headerless table: assumed units and unknown scan type can be confirmed', async () => {
+  // Synthetic, tab-separated, no header: pressure, liquid, total volume.
+  const h = dewHarness(
+    [
+      '4210\t0\t69.4',
+      '4100\t0\t71.2385',
+      '4000\t118.6\t73.0512',
+      '3900\t231.4\t74.9',
+      '3800\t372.9\t76.8',
+      '3700\t521.7\t79.0',
+    ].join('\n'),
+  );
+  assert.match(h.get('dewP').innerHTML, /^4,080\.34 /);
+  assert.match(
+    h.get('dewNotice').innerHTML,
+    /Volume units are not in the column headers/,
+  );
+  assert.match(
+    h.get('dewNotice').innerHTML,
+    /liquid as µL and total volume as mL are assumed/,
+  );
+  assert.match(h.get('dewNotice').innerHTML, /Scan type not identified/);
+  assert.equal(h.get('dewStatus').textContent, 'Review flags');
+  assert.equal(h.get('dewStatusSub').textContent, '4 fit points · 2 to review');
+  h.run('DEW_ACTIONS.scan()');
+  assert.doesNotMatch(h.get('dewNotice').innerHTML, /Scan type not identified/);
+  assert.equal(h.get('dewStatusSub').textContent, '4 fit points · 1 to review');
+  // Choosing a unit by hand also confirms the units.
+  h.get('dewLiqUnit').value = 'µL';
+  h.get('dewLiqUnit').onchange();
+  assert(h.get('dewNotice').hidden);
+  assert.equal(h.get('dewStatus').textContent, 'Estimate ready');
+  assert.equal(h.get('dewStatusSub').textContent, '4 fit points · nothing to review');
+  h.get('dewReportDetails').checked = true;
+  const m = h.run('dewReportModel()');
+  assert.equal(m.warnings.length, 0);
+  const flags = m.details
+    .find((d) => d.heading === 'Flags and data checks')
+    .lines.join(' ');
+  assert.match(flags, /Scan type confirmed by the user/);
+  assert.match(flags, /Volume units confirmed by the user: liquid µL, total mL/);
+  h.get('dewExport').onclick();
+  const record = JSON.parse(await h.blobs.at(-1).text());
+  assert.equal(record.scanConfirmedByUser, true);
+  assert.equal(record.unitsConfirmedByUser, true);
+  // Reading a new table clears the confirmations.
+  h.get('dewLoad').onclick();
+  assert.match(h.get('dewNotice').innerHTML, /Confirm CCE scan/);
+});

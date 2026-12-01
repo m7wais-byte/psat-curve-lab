@@ -1777,6 +1777,11 @@ footer {
 }
 
 /* Dew-point workflow (same workspace, cards and metrics as the bubble point) */
+/* The dew data card holds the column mapping and can be taller than the window, so it
+   scrolls with the page instead of staying pinned like the short bubble data card. */
+#dewWorkflow > aside {
+  position: static;
+}
 .dew-input-columns {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }

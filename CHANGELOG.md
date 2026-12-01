@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — Headerless dew-point tables
+
+- Volume units that are not in the column headers are no longer assumed silently: a notice names the assumed units (µL / mL by default) with **Confirm units**; choosing a unit also confirms it.
+- An unidentified scan type can be confirmed with **Confirm CCE scan** instead of staying flagged. Confirmations are recorded in the analysis details and JSON export and reset when a new table is read.
+- The status line counts every item to review, matching the "Review flags" status.
+- The dew-point data card scrolls with the page, so the column mapping is always reachable (it was pinned and taller than the window).
+
 ## Unreleased — Relative total volume and published-dataset check
 
 - Dew point: total volume can be relative to the dew-point volume (**Vtot/Vsat**, dimensionless). Headers such as `Relative Vol` or `Vtot/Vsat` are mapped to the total-volume column and select this unit; Graph 2, the result strip and both reports label it accordingly instead of mL.
