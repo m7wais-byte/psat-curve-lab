@@ -596,7 +596,11 @@
       if (/liq|condensate|dropout/i.test(s)) {
         if (corrected.test(s) && !/uncorr/i.test(s)) set('liquidCorrected');
         else set('liquidRaw');
-      } else if (/total|cell\s*vol|\bvt\b|\bv_?t\b/i.test(s)) {
+      } else if (
+        /total|cell\s*vol|\bvt\b|\bv_?t\b|relative\s*vol|\bv_?tot\s*\/\s*v_?(sat|d)\b/i.test(
+          s,
+        )
+      ) {
         if (corrected.test(s) && !/uncorr/i.test(s)) set('totalCorrected');
         else set('totalRaw');
       } else if (/temp|°c|°f|\bdeg/i.test(s)) set('temperature');

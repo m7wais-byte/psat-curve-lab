@@ -16,7 +16,7 @@ Full texts of the SPE and journal papers below were not accessible from the buil
 | Fritsch & Carlson (1980), _Monotone piecewise cubic interpolation_, SIAM J. Numer. Anal. 17(2) 238–246, [doi:10.1137/0717021](https://doi.org/10.1137/0717021); [SciPy PchipInterpolator](https://docs.scipy.org/doc/scipy-1.1.0/reference/generated/scipy.interpolate.PchipInterpolator.html) | A monotone (PCHIP) cubic does not overshoot monotone data. Used only as a comparison for Graph 2.                                                                                                                                                                                                                                                           |
 | [Penn State PNG 520 — retrograde phenomenon](https://courses.ems.psu.edu/png520/m4_p3.html)                                                                                                                                                                                                    | Retrograde liquid first appears as pressure falls below the upper dew point. The workflow is limited to that boundary.                                                                                                                                                                                                                                      |
 
-No published CCE table with an independently reported visual dew point could be downloaded from this environment, so **a second-dataset check was not performed**. That remains an open validation item.
+A second check against a published CCE with a visually observed dew point is described in [Published-dataset check](#published-dataset-check) below.
 
 ## Graph 1 — liquid volume vs pressure
 
@@ -66,6 +66,26 @@ Keep the local least-squares line through the first four reliable positive readi
 ### Decision
 
 Use the measured volume at an exact pressure match, otherwise linear interpolation between the two nearest valid bracketing readings. The chart joins measured points with straight segments and highlights the segment used; the Pdew and Vdew guides meet that segment exactly. The PCHIP value is reported in the text as a comparison only and is not drawn.
+
+## Published-dataset check
+
+Source: [SLB/DBR gas-condensate PVT study for Encana (Duvernay), report 2012-10037190](<https://manual.pvt.whitson.com/files/Duvernay-PVT-Data/SLB-Gas-Condensate-SEP-REC-Sample%20(2.08-2.09).pdf>), Table 17 (CCE of the bottomhole fluid at 106 °C, p. 33). The report states that the dew point, **4,661 psia**, was determined by visual observation in a windowed PVT cell (p. 50), so it is an independent reference for Graph 1. The table is not copied into this repository.
+
+Liquid is reported as % Vliq/Vsat (proportional to liquid volume, so the zero-liquid intercept is unchanged) and as % Vliq/Vtot; total volume is reported as relative volume Vtot/Vsat. The fit uses only readings below the dew point; the 4,661 psia row is the visual observation itself and removing it does not change Psat.
+
+| Graph 1 fit                    | Psat (psia) | Psat − visual           |
+| ------------------------------ | ----------- | ----------------------- |
+| First 3 points                 | 4,643.4     | −17.6 psi (−0.38 %)     |
+| **First 4 points (default)**   | **4,630.9** | **−30.1 psi (−0.65 %)** |
+| First 5 points                 | 4,625.8     | −35.2 psi (−0.76 %)     |
+| Default, liquid as % Vliq/Vtot | 4,637.4     | −23.6 psi (−0.51 %)     |
+
+- The default estimate lies inside the observation interval (first positive reading 4,601 psia to the zero reading at 4,661 psia). Fit sensitivity across windows is 17.6 psi.
+- All windows fall slightly below the visual dew point and longer windows fall lower, which is the bias expected from convex ("tail-like") dropout near onset (see Findings above).
+- **Graph 2:** relative volume at the default Psat is 0.9955 Vtot/Vsat, but the app flags the bracket for review. The published relative volume is not monotonic around the dew point (below 1.000 at 4,601 psia, back near 1.000 at 4,500 psia), so the cell volume at Psat should not be used without reviewing those rows. The cause cannot be determined from the table.
+- The same table imported through the app (CSV → column detection) gives the same Psat (4,630.91 psia) and the same flag; total volume is labelled Vtot/Vsat.
+
+This is one fluid. It shows the method behaves as intended on a real visual-cell CCE; it does not establish general accuracy.
 
 ## Charts
 

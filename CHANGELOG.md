@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — Relative total volume and published-dataset check
+
+- Dew point: total volume can be relative to the dew-point volume (**Vtot/Vsat**, dimensionless). Headers such as `Relative Vol` or `Vtot/Vsat` are mapped to the total-volume column and select this unit; Graph 2, the result strip and both reports label it accordingly instead of mL.
+- Documented a check against a published SLB gas-condensate CCE with a visually observed dew point (4,661 psia): default four-point Psat 4,630.9 psia (−0.65 %). See `docs/DEW_POINT_RESEARCH.md`. Numerical methods unchanged.
+
 ## Unreleased — Usability review
 
 - Bubble-point P–V chart is drawn at its real width below 700 px (square grid, 4 × 5 divisions, readable ticks and axis titles, Psat label at the top right with a leader line). Desktop drawing, calculation and the A4 report are unchanged.
